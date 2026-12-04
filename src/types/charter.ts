@@ -1,0 +1,52 @@
+export type CabinClass =
+  | 'Turboprop'
+  | 'Light Jet'
+  | 'Midsize Jet'
+  | 'Super-Midsize Jet'
+  | 'Heavy Jet'
+
+export type SafetyRating =
+  | 'ARGUS Platinum'
+  | 'ARGUS Gold'
+  | 'WYVERN Wingman'
+  | 'FAA Part 135 Standard'
+
+export type BrokerCapacity =
+  | 'agent_of_charterer'
+  | 'agent_of_carrier'
+  | 'principal_indirect_carrier'
+
+export interface Part135AircraftRecord {
+  tailNumber: string
+  carrierLegalName: string
+  dbaName?: string
+  certificateDesignator: string
+  fsdo: string
+  aircraftType: string
+  cabinClass: CabinClass
+  maxPassengers: number
+  homeBaseIcao: string
+  safetyRating: SafetyRating
+  d085Verified: boolean
+  lastVerifiedDate: string
+}
+
+export interface Part295DisclosureInput {
+  tailNumber: string
+  brokerCompanyName: string
+  brokerCapacity: BrokerCapacity
+  hasCarrierRelationship: boolean
+  relationshipDetails?: string
+  carriesBrokerLiabilityInsurance: boolean
+  brokerLiabilityLimit?: string
+  quotedTotalUsd: number
+  taxesIncluded: boolean
+}
+
+export interface TailVerificationResult {
+  normalizedTail: string
+  isVerifiedPart135: boolean
+  aircraft: Part135AircraftRecord | null
+  warnings: string[]
+  disclosureText: string
+}

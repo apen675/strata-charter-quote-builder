@@ -1,0 +1,83 @@
+[
+  {
+    "tailNumber": "N350FX",
+    "carrierLegalName": "Atlantic Horizon Aviation LLC",
+    "dbaName": "Horizon Executive Charter",
+    "certificateDesignator": "S0FA135A",
+    "fsdo": "SO19 - Miramar FSDO",
+    "aircraftType": "Beechcraft King Air 350i",
+    "cabinClass": "Turboprop",
+    "maxPassengers": 8,
+    "homeBaseIcao": "KFXE",
+    "safetyRating": "ARGUS Gold",
+    "d085Verified": true,
+    "lastVerifiedDate": "2026-11-15"
+  },
+  {
+    "tailNumber": "N128BC",
+    "carrierLegalName": "Gold Coast Jet Partners Inc.",
+    "dbaName": "Gold Coast Air",
+    "certificateDesignator": "G4CA802B",
+    "fsdo": "SO19 - Miramar FSDO",
+    "aircraftType": "Embraer Phenom 300E",
+    "cabinClass": "Light Jet",
+    "maxPassengers": 7,
+    "homeBaseIcao": "KBCT",
+    "safetyRating": "ARGUS Platinum",
+    "d085Verified": true,
+    "lastVerifiedDate": "2026-11-20"
+  },
+  {
+    "tailNumber": "N560OP",
+    "carrierLegalName": "Biscayne Air Charter Corp.",
+    "certificateDesignator": "B9AC410C",
+    "fsdo": "SO19 - Miramar FSDO",
+    "aircraftType": "Cessna Citation XLS+",
+    "cabinClass": "Midsize Jet",
+    "maxPassengers": 8,
+    "homeBaseIcao": "KOPF",
+    "safetyRating": "WYVERN Wingman",
+    "d085Verified": true,
+    "lastVerifiedDate": "2026-11-18"
+  },
+  {
+    "tailNumber": "N350PB",
+    "carrierLegalName": "Palm Beach Flight Operations LLC",
+    "dbaName": "PBJ Aviation",
+    "certificateDesignator": "P2BF991D",
+    "fsdo": "SO19 - Miramar FSDO",
+    "aircraftType": "Bombardier Challenger 350",
+    "cabinClass": "Super-Midsize Jet",
+    "maxPassengers": 9,
+    "homeBaseIcao": "KPBI",
+    "safetyRating": "ARGUS Platinum",
+    "d085Verified": true,
+    "lastVerifiedDate": "2026-11-28"
+  },
+  {
+    "tailNumber": "N450MI",
+    "carrierLegalName": "Southern Cross Global Jets LLC",
+    "certificateDesignator": "S7CG304E",
+    "fsdo": "SO19 - Miramar FSDO",
+    "aircraftType": "Gulfstream G450",
+    "cabinClass": "Heavy Jet",
+    "maxPassengers": 14,
+    "homeBaseIcao": "KOPF",
+    "safetyRating": "WYVERN Wingman",
+    "d085Verified": true,
+    "lastVerifiedDate": "2026-11-25"
+  },
+  {
+    "tailNumber": "N208BA",
+    "carrierLegalName": "Keys & Bahamas Seaplane Co.",
+    "certificateDesignator": "K5BS112F",
+    "fsdo": "SO19 - Miramar FSDO",
+    "aircraftType": "Cessna 208B Grand Caravan EX",
+    "cabinClass": "Turboprop",
+    "maxPassengers": 9,
+    "homeBaseIcao": "KFXE",
+    "safetyRating": "FAA Part 135 Standard",
+    "d085Verified": true,
+    "lastVerifiedDate": "2026-11-10"
+  }
+]
