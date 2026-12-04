@@ -1,6 +1,7 @@
 [
   {
     "tailNumber": "N350FX",
+    "operatingPart": "part_135",
     "carrierLegalName": "Atlantic Horizon Aviation LLC",
     "dbaName": "Horizon Executive Charter",
     "certificateDesignator": "S0FA135A",
@@ -15,6 +16,7 @@
   },
   {
     "tailNumber": "N128BC",
+    "operatingPart": "part_135",
     "carrierLegalName": "Gold Coast Jet Partners Inc.",
     "dbaName": "Gold Coast Air",
     "certificateDesignator": "G4CA802B",
@@ -29,6 +31,7 @@
   },
   {
     "tailNumber": "N560OP",
+    "operatingPart": "part_135",
     "carrierLegalName": "Biscayne Air Charter Corp.",
     "certificateDesignator": "B9AC410C",
     "fsdo": "SO19 - Miramar FSDO",
@@ -42,6 +45,7 @@
   },
   {
     "tailNumber": "N350PB",
+    "operatingPart": "part_135",
     "carrierLegalName": "Palm Beach Flight Operations LLC",
     "dbaName": "PBJ Aviation",
     "certificateDesignator": "P2BF991D",
@@ -56,6 +60,7 @@
   },
   {
     "tailNumber": "N450MI",
+    "operatingPart": "part_135",
     "carrierLegalName": "Southern Cross Global Jets LLC",
     "certificateDesignator": "S7CG304E",
     "fsdo": "SO19 - Miramar FSDO",
@@ -69,6 +74,7 @@
   },
   {
     "tailNumber": "N208BA",
+    "operatingPart": "part_135",
     "carrierLegalName": "Keys & Bahamas Seaplane Co.",
     "certificateDesignator": "K5BS112F",
     "fsdo": "SO19 - Miramar FSDO",
@@ -79,5 +85,33 @@
     "safetyRating": "FAA Part 135 Standard",
     "d085Verified": true,
     "lastVerifiedDate": "2026-11-10"
+  },
+  {
+    "tailNumber": "N910FX",
+    "operatingPart": "part_91",
+    "carrierLegalName": "Cypress Creek Holdings LLC (Owner-Managed)",
+    "certificateDesignator": "N/A (Part 91)",
+    "fsdo": "SO19 - Miramar FSDO",
+    "aircraftType": "Cessna Citation CJ4",
+    "cabinClass": "Light Jet",
+    "maxPassengers": 8,
+    "homeBaseIcao": "KFXE",
+    "safetyRating": "Part 91 Private / Managed",
+    "d085Verified": false,
+    "lastVerifiedDate": "2026-11-22"
+  },
+  {
+    "tailNumber": "N918OP",
+    "operatingPart": "part_91",
+    "carrierLegalName": "Coral Gables Aviation Partners (Dry Lease)",
+    "certificateDesignator": "N/A (Part 91)",
+    "fsdo": "SO19 - Miramar FSDO",
+    "aircraftType": "Pilatus PC-12 NGX",
+    "cabinClass": "Turboprop",
+    "maxPassengers": 8,
+    "homeBaseIcao": "KOPF",
+    "safetyRating": "Part 91 Private / Managed",
+    "d085Verified": false,
+    "lastVerifiedDate": "2026-11-24"
   }
 ]

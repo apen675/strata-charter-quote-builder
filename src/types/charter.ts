@@ -1,3 +1,5 @@
+export type OperatingPart = 'part_135' | 'part_91'
+
 export type CabinClass =
   | 'Turboprop'
   | 'Light Jet'
@@ -10,6 +12,7 @@ export type SafetyRating =
   | 'ARGUS Gold'
   | 'WYVERN Wingman'
   | 'FAA Part 135 Standard'
+  | 'Part 91 Private / Managed'
 
 export type BrokerCapacity =
   | 'agent_of_charterer'
@@ -18,6 +21,7 @@ export type BrokerCapacity =
 
 export interface Part135AircraftRecord {
   tailNumber: string
+  operatingPart: OperatingPart
   carrierLegalName: string
   dbaName?: string
   certificateDesignator: string
@@ -33,6 +37,7 @@ export interface Part135AircraftRecord {
 
 export interface Part295DisclosureInput {
   tailNumber: string
+  operatingPart: OperatingPart
   brokerCompanyName: string
   brokerCapacity: BrokerCapacity
   hasCarrierRelationship: boolean
@@ -46,10 +51,12 @@ export interface Part295DisclosureInput {
 export interface TailVerificationResult {
   normalizedTail: string
   isVerifiedPart135: boolean
+  isPart91Aircraft: boolean
   aircraft: Part135AircraftRecord | null
   warnings: string[]
   disclosureText: string
 }
+
 export interface ParsedOperatorQuote {
   rawText: string
   tailNumber: string
@@ -61,9 +68,11 @@ export interface ParsedOperatorQuote {
   passengerCount: number | null
   confidenceNotes: string[]
 }
+
 export type TripTaxRegime = 'domestic_or_225_zone' | 'international'
 
 export interface TaxCalculationInput {
+  operatingPart: OperatingPart
   operatorQuoteUsd: number
   operatorQuoteIncludesTax: boolean
   brokerMarkupPercent: number
@@ -84,9 +93,11 @@ export interface TaxBreakdownResult {
   totalIrsTaxesUsd: number
   clientGrandTotalUsd: number
 }
+
 export interface ProposalOption {
   slotNumber: 1 | 2 | 3
   tierLabel: string
+  operatingPart: OperatingPart
   tailNumber: string
   aircraftType: string
   routeInput: string

@@ -64,9 +64,19 @@ export default function ClientProposalSheet({
     (item): item is ProposalOption => item !== null
   )
 
-  const unverifiedOptions = populatedSlots.filter(
-    (opt) => !findPart135Aircraft(opt.tailNumber)?.d085Verified
+  const hasPart135Options = populatedSlots.some(
+    (opt) => opt.operatingPart === 'part_135'
   )
+  const hasPart91Options = populatedSlots.some(
+    (opt) => opt.operatingPart === 'part_91'
+  )
+
+  // Flag any Part 135 commercial option whose tail isn't verified as Part 135
+  const unverifiedPart135Options = populatedSlots.filter((opt) => {
+    if (opt.operatingPart !== 'part_135') return false
+    const record = findPart135Aircraft(opt.tailNumber)
+    return !record || record.operatingPart !== 'part_135' || !record.d085Verified
+  })
 
   const issueDate = new Date().toLocaleDateString('en-US', {
     month: 'long',
@@ -138,17 +148,17 @@ export default function ClientProposalSheet({
       </div>
 
       {/* Screen-Only Compliance Warning */}
-      {unverifiedOptions.length > 0 && (
+      {unverifiedPart135Options.length > 0 && (
         <div className="print:hidden rounded-lg bg-red-50 border border-red-200 p-4 text-xs text-red-900">
           <span className="font-semibold block text-red-800">
-            Compliance Alert — Unverified Part 135 Aircraft Included
+            Compliance Alert — Unverified or Part 91 Tail in Commercial Mode
           </span>
           <p className="mt-1">
             Option{' '}
-            {unverifiedOptions
+            {unverifiedPart135Options
               .map((o) => `${o.slotNumber} (${o.tailNumber || 'No Tail'})`)
               .join(', ')}{' '}
-            is not verified in your FAA Part 135 OpSpecs D085 database. Confirm direct air carrier operational control before sending this PDF to a client.
+            is marked as Part 135 commercial charter without a verified Part 135 OpSpecs D085 certificate. Verify Part 135 status or switch the option to Part 91 Owner / Dry Lease before sending.
           </p>
         </div>
       )}
@@ -186,7 +196,7 @@ export default function ClientProposalSheet({
             <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
               <div>
                 <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-amber-300/90">
-                  Private Air Charter Proposal
+                  Private Aviation Flight Proposal
                 </p>
                 <h2 className="font-editorial mt-1.5 text-3xl font-medium tracking-tight text-white">
                   {brokerName || 'Executive Air Charter'}
@@ -248,6 +258,7 @@ export default function ClientProposalSheet({
                 const isRecommended =
                   option.tierLabel.toLowerCase().includes('recommended') ||
                   (populatedSlots.length === 3 && option.slotNumber === 2)
+                const isPart91 = option.operatingPart === 'part_91'
 
                 return (
                   <div
@@ -262,7 +273,8 @@ export default function ClientProposalSheet({
                       {/* Option Header */}
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
-                          Option {option.slotNumber}
+                          Option {option.slotNumber} ·{' '}
+                          {isPart91 ? 'Part 91' : 'Part 135'}
                         </span>
                         {isRecommended && (
                           <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-neutral-900 text-white">
@@ -299,22 +311,39 @@ export default function ClientProposalSheet({
                             {fleetRecord ? ` (${fleetRecord.maxPassengers} Max)` : ''}
                           </span>
                         </div>
-                        {fleetRecord && (
-                          <div className="flex justify-between">
-                            <span className="text-neutral-500">Safety Rating</span>
-                            <span className="font-medium text-emerald-800">
-                              {fleetRecord.safetyRating}
-                            </span>
-                          </div>
-                        )}
+                        <div className="flex justify-between">
+                          <span className="text-neutral-500">Operating Rules</span>
+                          <span
+                            className={`font-medium ${
+                              isPart91 ? 'text-slate-700' : 'text-emerald-800'
+                            }`}
+                          >
+                            {isPart91
+                              ? '14 CFR Part 91 (Private)'
+                              : fleetRecord?.safetyRating || 'FAA Part 135'}
+                          </span>
+                        </div>
                       </div>
 
-                      {/* Direct Air Carrier Block */}
+                      {/* Operational Control Block */}
                       <div className="rounded-md bg-[#F7F7F5] border border-neutral-200 p-3 text-[11px] leading-snug">
                         <span className="block font-semibold uppercase tracking-wider text-neutral-500 text-[10px]">
-                          Direct Air Carrier (Operational Control)
+                          {isPart91
+                            ? 'Operational Control (14 CFR Part 91)'
+                            : 'Direct Air Carrier (Operational Control)'}
                         </span>
-                        {fleetRecord ? (
+                        {isPart91 ? (
+                          <>
+                            <p className="font-medium text-neutral-900 mt-0.5">
+                              {fleetRecord?.carrierLegalName ||
+                                'Aircraft Owner / Dry Lessee'}
+                            </p>
+                            <p className="text-neutral-600 mt-0.5">
+                              Non-Commercial Owner / Dry-Lease Operation
+                            </p>
+                          </>
+                        ) : fleetRecord &&
+                          fleetRecord.operatingPart === 'part_135' ? (
                           <>
                             <p className="font-medium text-neutral-900 mt-0.5">
                               {fleetRecord.carrierLegalName}
@@ -334,13 +363,21 @@ export default function ClientProposalSheet({
                     {/* Client Financial Summary */}
                     <div className="rounded-md bg-[#111827] text-white p-3.5 space-y-1.5 text-xs tabular-nums">
                       <div className="flex justify-between text-neutral-300">
-                        <span>Charter & Flight Mgmt</span>
+                        <span>
+                          {isPart91
+                            ? 'Trip / Dry-Lease Subtotal'
+                            : 'Charter & Flight Mgmt'}
+                        </span>
                         <span className="font-mono">
                           {formatUsd(option.taxBreakdown.taxableCharterSubtotalUsd)}
                         </span>
                       </div>
                       <div className="flex justify-between text-neutral-300">
-                        <span>2026 Federal Excise Taxes</span>
+                        <span>
+                          {isPart91
+                            ? 'Commercial FET (Part 91 Exempt)'
+                            : '2026 Federal Excise Taxes'}
+                        </span>
                         <span className="font-mono">
                           {formatUsd(option.taxBreakdown.totalIrsTaxesUsd)}
                         </span>
@@ -357,41 +394,56 @@ export default function ClientProposalSheet({
               })}
             </div>
 
-            {/* Consolidated 14 CFR § 295.24 Regulatory Disclosures */}
+            {/* Consolidated Regulatory Disclosures */}
             <section className="rounded-lg bg-[#F7F7F5] border border-neutral-200 p-4 print:p-3.5 space-y-2 text-[11px] leading-relaxed text-neutral-700">
-              <h4 className="font-semibold uppercase tracking-wider text-neutral-900 text-xs">
-                Mandatory Air Charter Broker Disclosures (14 CFR § 295.24) & Terms
-              </h4>
-              <p>
-                <strong className="text-neutral-900">1. Broker Capacity:</strong>{' '}
-                {formatBrokerCapacitySentence(brokerName, brokerCapacity)}
-              </p>
-              <p>
-                <strong className="text-neutral-900">2. Carrier Affiliation:</strong>{' '}
-                {hasCarrierRelationship
-                  ? relationshipDetails?.trim() ||
-                    'An affiliated business relationship exists between the broker and the direct air carrier(s) listed above.'
-                  : `${brokerName} has no corporate or financial affiliation with the direct air carrier(s) operating these flights.`}
-              </p>
-              <p>
-                <strong className="text-neutral-900">3. Liability Insurance:</strong>{' '}
-                {carriesBrokerLiabilityInsurance
-                  ? `${brokerName} maintains non-owned/charter broker liability insurance (${brokerLiabilityLimit}) in addition to the direct air carrier's primary aviation liability policy.`
-                  : `${brokerName} does not carry separate broker aviation liability insurance; passenger and third-party liability coverage is provided solely by the direct air carrier in operational control.`}
-              </p>
-              <p>
-                <strong className="text-neutral-900">
-                  4. Variable Post-Flight Contingencies:
-                </strong>{' '}
-                Quoted totals include all known 2026 U.S. Federal Excise Taxes and domestic segment/facility fees. Additional charges apply only for client-requested extras or operational/weather contingencies (such as aircraft de-icing, heated hangarage, international overflight/handling permits, Wi-Fi data usage, or bespoke catering). Quotes are subject to aircraft availability and owner approval at booking.
-              </p>
+              {hasPart135Options && (
+                <>
+                  <h4 className="font-semibold uppercase tracking-wider text-neutral-900 text-xs">
+                    Mandatory Air Charter Broker Disclosures (14 CFR § 295.24) & Terms
+                  </h4>
+                  <p>
+                    <strong className="text-neutral-900">1. Broker Capacity:</strong>{' '}
+                    {formatBrokerCapacitySentence(brokerName, brokerCapacity)}
+                  </p>
+                  <p>
+                    <strong className="text-neutral-900">2. Carrier Affiliation:</strong>{' '}
+                    {hasCarrierRelationship
+                      ? relationshipDetails?.trim() ||
+                        'An affiliated business relationship exists between the broker and the direct air carrier(s) listed above.'
+                      : `${brokerName} has no corporate or financial affiliation with the direct air carrier(s) operating these flights.`}
+                  </p>
+                  <p>
+                    <strong className="text-neutral-900">3. Liability Insurance:</strong>{' '}
+                    {carriesBrokerLiabilityInsurance
+                      ? `${brokerName} maintains non-owned/charter broker liability insurance (${brokerLiabilityLimit}) in addition to the direct air carrier's primary aviation liability policy.`
+                      : `${brokerName} does not carry separate broker aviation liability insurance; passenger and third-party liability coverage is provided solely by the direct air carrier in operational control.`}
+                  </p>
+                  <p>
+                    <strong className="text-neutral-900">
+                      4. Variable Post-Flight Contingencies:
+                    </strong>{' '}
+                    Part 135 totals include all known 2026 U.S. Federal Excise Taxes and domestic segment/facility fees. Additional charges apply only for client-requested extras or operational/weather contingencies (such as aircraft de-icing, heated hangarage, international overflight/handling permits, Wi-Fi data usage, or bespoke catering).
+                  </p>
+                </>
+              )}
+
+              {hasPart91Options && (
+                <div className={hasPart135Options ? 'pt-2 border-t border-neutral-200' : ''}>
+                  <h4 className="font-semibold uppercase tracking-wider text-neutral-900 text-xs mb-1">
+                    14 CFR Part 91 Non-Commercial Operational Control & Tax Notice
+                  </h4>
+                  <p>
+                    Any option designated as <strong className="text-neutral-900">14 CFR Part 91</strong> represents a non-commercial owner or dry-lease flight estimate rather than a commercial air charter. Operational control rests solely with the aircraft owner or dry lessee (subject to 14 CFR § 91.23 Truth-in-Leasing requirements where applicable), and commercial IRC § 4261 Federal Excise Taxes do not apply.
+                  </p>
+                </div>
+              )}
             </section>
 
             {/* Client Acceptance Line */}
             <footer className="pt-3 border-t border-neutral-200 flex flex-col sm:flex-row sm:items-end justify-between gap-4 text-[11px] text-neutral-500">
               <div>
                 <p className="font-medium text-neutral-800">
-                  To confirm an option, reply with your preferred Option Number to initiate the Charter Agreement.
+                  To confirm an option, reply with your preferred Option Number to initiate the agreement.
                 </p>
                 <p>Issued by {brokerName}</p>
               </div>

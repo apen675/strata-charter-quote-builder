@@ -15,9 +15,6 @@ function roundCents(amount: number): number {
   return Math.round((amount + Number.EPSILON) * 100) / 100
 }
 
-/**
- * Counts takeoff-and-landing segments from a parsed airport chain (e.g., ["KPBI", "KASE", "KPBI"] -> 2).
- */
 export function countSegmentsFromRoute(routeText: string): number {
   const airports = routeText
     .split(/\s*(?:->|→|–|—|-|\/|\bto\b)\s*/i)
@@ -27,9 +24,6 @@ export function countSegmentsFromRoute(routeText: string): number {
   return airports.length >= 2 ? airports.length - 1 : 1
 }
 
-/**
- * Checks whether any 4-letter ICAO airport in the route sits outside the contiguous US (non-K prefix).
- */
 export function detectInternationalRoute(routeText: string): {
   hasNonUsAirport: boolean
   isLikelyBahamas225Zone: boolean
@@ -47,10 +41,6 @@ export function detectInternationalRoute(routeText: string): {
   return { hasNonUsAirport, isLikelyBahamas225Zone }
 }
 
-/**
- * Calculates 2026 IRS Federal Excise Tax (7.5%), $5.30 domestic segment fees,
- * $23.40 international head taxes, and broker markup.
- */
 export function calculate2026CharterTaxes(
   input: TaxCalculationInput
 ): TaxBreakdownResult {
@@ -59,10 +49,29 @@ export function calculate2026CharterTaxes(
   const segments = Math.max(1, Math.floor(input.segmentCount || 1))
   const markupRate = Math.max(0, input.brokerMarkupPercent || 0) / 100
 
+  // Part 91 non-commercial owner/dry-lease flights are exempt from IRC § 4261 commercial FET & segment fees
+  if (input.operatingPart === 'part_91') {
+    const netOperatorBaseUsd = roundCents(safeQuote)
+    const brokerMarkupUsd = roundCents(netOperatorBaseUsd * markupRate)
+    const taxableCharterSubtotalUsd = roundCents(
+      netOperatorBaseUsd + brokerMarkupUsd
+    )
+
+    return {
+      netOperatorBaseUsd,
+      brokerMarkupUsd,
+      taxableCharterSubtotalUsd,
+      fetPercentageTaxUsd: 0,
+      domesticSegmentTaxUsd: 0,
+      internationalFacilityTaxUsd: 0,
+      totalIrsTaxesUsd: 0,
+      clientGrandTotalUsd: taxableCharterSubtotalUsd,
+    }
+  }
+
   const effectiveSegments = input.isRuralAirportExempt ? 0 : segments
   const regime: TripTaxRegime = input.taxRegime
 
-  // Step 1: Back out embedded taxes if the operator sent an "all-in" number
   let netOperatorBaseUsd = safeQuote
   if (input.operatorQuoteIncludesTax && safeQuote > 0) {
     if (regime === 'domestic_or_225_zone') {
@@ -80,13 +89,11 @@ export function calculate2026CharterTaxes(
     }
   }
 
-  // Step 2: Apply broker markup to get taxable charter subtotal
   const brokerMarkupUsd = roundCents(netOperatorBaseUsd * markupRate)
   const taxableCharterSubtotalUsd = roundCents(
     netOperatorBaseUsd + brokerMarkupUsd
   )
 
-  // Step 3: Compute 2026 IRS excise taxes based on trip regime
   let fetPercentageTaxUsd = 0
   let domesticSegmentTaxUsd = 0
   let internationalFacilityTaxUsd = 0

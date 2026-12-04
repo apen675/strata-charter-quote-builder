@@ -21,12 +21,11 @@ const AIRCRAFT_CATALOG: Array<{ pattern: RegExp; label: string }> = [
   { pattern: /\blear(?:jet)?\s*75\b/i, label: 'Bombardier Learjet 75' },
   { pattern: /\blear(?:jet)?\s*60(?:xr)?\b/i, label: 'Bombardier Learjet 60XR' },
   { pattern: /\bhawker\s*800(?:xp)?\b/i, label: 'Hawker 800XP' },
-  { pattern: /\bpilatus\s*pc-?12\b|\bpc-?12\b/i, label: 'Pilatus PC-12' },
+  { pattern: /\bpilatus\s*pc-?12(?:\s*ngx)?\b|\bpc-?12\b/i, label: 'Pilatus PC-12 NGX' },
   { pattern: /\bcaravan\b|\bc208b?\b/i, label: 'Cessna 208B Grand Caravan EX' },
 ]
 
 function extractTailNumber(text: string): string {
-  // Check explicit labels first (e.g., "Tail: N128BC" or "Reg # N350FX")
   const labeledMatch = text.match(
     /(?:tail|reg(?:istration)?|aircraft\s*id)\s*[:#-]?\s*(N?[1-9][0-9A-Z]{1,4})\b/i
   )
@@ -34,7 +33,6 @@ function extractTailNumber(text: string): string {
     return normalizeTailNumber(labeledMatch[1])
   }
 
-  // Fallback: scan for standalone US N-numbers (excluding "N/A")
   const nNumberMatches = text.match(/\bN[1-9][0-9A-Z]{1,4}\b/gi)
   if (nNumberMatches && nNumberMatches.length > 0) {
     return normalizeTailNumber(nNumberMatches[0])
@@ -44,7 +42,6 @@ function extractTailNumber(text: string): string {
 }
 
 function extractRouteLegs(text: string): string[] {
-  // Match chains of 3-4 letter airport codes separated by -, ->, →, /, or "to"
   const routeChainRegex =
     /\b([A-Z]{3,4})(?:\s*(?:->|→|–|—|-|\/|\bto\b)\s*([A-Z]{3,4}))+\b/gi
 
@@ -72,7 +69,6 @@ function extractBasePrice(text: string): number {
 
   for (const match of text.matchAll(moneyRegex)) {
     const numericValue = Number(match[1].replace(/,/g, ''))
-    // Ignore tiny segment fees (< $500) and insurance limits (>= $1,000,000)
     if (Number.isNaN(numericValue) || numericValue < 500 || numericValue >= 1_000_000) {
       continue
     }
@@ -82,7 +78,7 @@ function extractBasePrice(text: string): number {
     const contextWindow = text.slice(startIndex, endIndex).toLowerCase()
 
     let priority = 1
-    if (/(?:base|net|charter|quote|rate|price|total|all-in)/.test(contextWindow)) {
+    if (/(?:base|net|charter|quote|rate|price|total|all-in|cost|lease)/.test(contextWindow)) {
       priority = 3
     }
 
@@ -110,9 +106,6 @@ function extractPassengerCount(text: string): number | null {
   return paxMatch ? Number(paxMatch[1]) : null
 }
 
-/**
- * Parses a raw pasted operator email into structured charter quote fields.
- */
 export function parseOperatorEmail(rawText: string): ParsedOperatorQuote {
   const notes: string[] = []
   const tailNumber = extractTailNumber(rawText)
@@ -121,7 +114,13 @@ export function parseOperatorEmail(rawText: string): ParsedOperatorQuote {
   let aircraftType = ''
   if (fleetMatch) {
     aircraftType = fleetMatch.aircraftType
-    notes.push(`Matched ${tailNumber} in Part 135 database (${aircraftType}).`)
+    if (fleetMatch.operatingPart === 'part_91') {
+      notes.push(
+        `Matched ${tailNumber} as a 14 CFR Part 91 aircraft (${aircraftType}) — verify Part 91 dry lease vs. Part 135 restriction.`
+      )
+    } else {
+      notes.push(`Matched ${tailNumber} in Part 135 database (${aircraftType}).`)
+    }
   } else {
     for (const entry of AIRCRAFT_CATALOG) {
       if (entry.pattern.test(rawText)) {
@@ -167,15 +166,15 @@ export function parseOperatorEmail(rawText: string): ParsedOperatorQuote {
 
 export const SAMPLE_OPERATOR_EMAILS = [
   {
-    label: 'Sample 1: Phenom 300E (KBCT)',
+    label: 'Sample 1: Phenom 300E (Part 135)',
     text: `Hi Abraham,\n\nWe can offer our 2022 Embraer Phenom 300E (Tail: N128BC) for your client's trip KBCT - KTEB on Dec 19 for 6 pax.\nBase charter rate: $18,400 + FET and segment fees.\n\nLet me know if you'd like us to place a soft hold.\nBest,\nGold Coast Dispatch`,
   },
   {
-    label: 'Sample 2: Multi-Leg Challenger 350',
+    label: 'Sample 2: Challenger 350 Multi-Leg',
     text: `Quote Ref #8841 - Palm Beach Flight Ops\nAircraft: Bombardier Challenger 350 / Reg N350PB\nRouting: KPBI -> KASE -> KPBI (8 passengers)\nNet Operator Quote: $36,500.00 plus applicable federal excise taxes.`,
   },
   {
-    label: 'Sample 3: Unverified Tail Trap',
-    text: `Hey, we have a Citation XLS+ (N882TX) positioning through KOPF that can run KOPF to MYNN for $9,200 all-in. Wire today to lock it in.`,
+    label: 'Sample 3: Part 91 Managed CJ4',
+    text: `Owner / Dry Lease Trip Sheet - KFXE\nAircraft: Citation CJ4 (Tail N910FX) based at KFXE.\nRouting: KFXE -> KTEB for 5 pax.\nEstimated direct trip / dry-lease cost: $14,200.`,
   },
 ]

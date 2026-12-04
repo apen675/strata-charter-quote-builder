@@ -4,6 +4,7 @@ import ProposalComparisonDeck from './components/ProposalComparisonDeck'
 import fleetData from './data/part135Fleet.json'
 import type {
   BrokerCapacity,
+  OperatingPart,
   Part135AircraftRecord,
   ProposalOption,
   TripTaxRegime,
@@ -37,6 +38,7 @@ export default function App() {
   const [parseNotes, setParseNotes] = useState<string[]>([])
 
   // Active Workbench State
+  const [operatingPart, setOperatingPart] = useState<OperatingPart>('part_135')
   const [tailInput, setTailInput] = useState('N128BC')
   const [aircraftType, setAircraftType] = useState('Embraer Phenom 300E')
   const [routeInput, setRouteInput] = useState('KBCT -> KTEB')
@@ -54,7 +56,7 @@ export default function App() {
   // Broker & 14 CFR Part 295 Controls
   const [brokerName, setBrokerName] = useState('South Florida Air Charter Group')
   const [brokerContact, setBrokerContact] = useState(
-    '24/7 Flight Desk • charter@sflcharter.com • (954) 555-0142'
+    '24/7 Flight Desk · charter@sflcharter.com · (954) 555-0142'
   )
   const [capacity, setCapacity] = useState<BrokerCapacity>('agent_of_charterer')
   const [hasRelationship, setHasRelationship] = useState(false)
@@ -111,6 +113,7 @@ export default function App() {
   const routeFlag = detectInternationalRoute(routeInput)
 
   const taxBreakdown = calculate2026CharterTaxes({
+    operatingPart,
     operatorQuoteUsd,
     operatorQuoteIncludesTax: taxesIncluded,
     brokerMarkupPercent,
@@ -123,6 +126,7 @@ export default function App() {
 
   const complianceResult = verifyAndBuildPart295Disclosure({
     tailNumber: tailInput,
+    operatingPart,
     brokerCompanyName: brokerName,
     brokerCapacity: capacity,
     hasCarrierRelationship: hasRelationship,
@@ -134,9 +138,15 @@ export default function App() {
 
   const handleSaveToSlot = (slotNumber: 1 | 2 | 3) => {
     const existing = slots[slotNumber - 1]
+    const defaultLabel =
+      operatingPart === 'part_91'
+        ? 'Part 91 Owner / Dry Lease Option'
+        : DEFAULT_TIER_LABELS[slotNumber]
+
     const nextOption: ProposalOption = {
       slotNumber,
-      tierLabel: existing?.tierLabel || DEFAULT_TIER_LABELS[slotNumber],
+      tierLabel: existing?.tierLabel || defaultLabel,
+      operatingPart,
       tailNumber: tailInput.trim().toUpperCase(),
       aircraftType: aircraftType.trim(),
       routeInput: routeInput.trim().toUpperCase(),
@@ -161,6 +171,7 @@ export default function App() {
 
   const handleLoadSlotToEditor = (option: ProposalOption) => {
     setActiveEditingSlot(option.slotNumber)
+    setOperatingPart(option.operatingPart)
     setTailInput(option.tailNumber)
     setAircraftType(option.aircraftType)
     setRouteInput(option.routeInput)
@@ -200,6 +211,7 @@ export default function App() {
   const handleLoadDemoProposal = () => {
     const demoSpecs: Array<{
       slotNumber: 1 | 2 | 3
+      operatingPart: OperatingPart
       tierLabel: string
       tailNumber: string
       aircraftType: string
@@ -207,21 +219,24 @@ export default function App() {
     }> = [
       {
         slotNumber: 1,
-        tierLabel: 'Value / Turboprop Option',
-        tailNumber: 'N350FX',
-        aircraftType: 'Beechcraft King Air 350i',
-        operatorQuoteUsd: 13200,
+        operatingPart: 'part_91',
+        tierLabel: 'Part 91 Dry-Lease / Owner Estimate',
+        tailNumber: 'N910FX',
+        aircraftType: 'Cessna Citation CJ4',
+        operatorQuoteUsd: 14200,
       },
       {
         slotNumber: 2,
-        tierLabel: 'Recommended Light Jet',
+        operatingPart: 'part_135',
+        tierLabel: 'Recommended Part 135 Light Jet',
         tailNumber: 'N128BC',
         aircraftType: 'Embraer Phenom 300E',
         operatorQuoteUsd: 18400,
       },
       {
         slotNumber: 3,
-        tierLabel: 'Super-Midsize Cabin Upgrade',
+        operatingPart: 'part_135',
+        tierLabel: 'Part 135 Super-Midsize Upgrade',
         tailNumber: 'N350PB',
         aircraftType: 'Bombardier Challenger 350',
         operatorQuoteUsd: 26900,
@@ -230,9 +245,10 @@ export default function App() {
 
     const populated = demoSpecs.map((spec) => {
       const demoTaxes = calculate2026CharterTaxes({
+        operatingPart: spec.operatingPart,
         operatorQuoteUsd: spec.operatorQuoteUsd,
         operatorQuoteIncludesTax: false,
-        brokerMarkupPercent: 8,
+        brokerMarkupPercent: spec.operatingPart === 'part_91' ? 0 : 8,
         passengerCount: 6,
         segmentCount: 1,
         taxRegime: 'domestic_or_225_zone',
@@ -243,12 +259,13 @@ export default function App() {
       return {
         slotNumber: spec.slotNumber,
         tierLabel: spec.tierLabel,
+        operatingPart: spec.operatingPart,
         tailNumber: spec.tailNumber,
         aircraftType: spec.aircraftType,
         routeInput: 'KBCT -> KTEB',
         operatorQuoteUsd: spec.operatorQuoteUsd,
         taxesIncluded: false,
-        brokerMarkupPercent: 8,
+        brokerMarkupPercent: spec.operatingPart === 'part_91' ? 0 : 8,
         passengerCount: 6,
         segmentCount: 1,
         taxRegime: 'domestic_or_225_zone' as TripTaxRegime,
@@ -269,49 +286,27 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F6F5F0] print:bg-white text-[#14181F]">
-      {/* Executive Obsidian Command Header (Hidden when printing PDF) */}
-      <header className="print:hidden bg-[#0B1120] text-white border-b border-white/10 sticky top-0 z-20 backdrop-blur-md">
-        <div className="max-w-6xl mx-auto px-6 md:px-10 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#DFBE7B] to-[#966E26] flex items-center justify-center text-[#0B1120] shadow-sm">
-              <svg
-                className="w-5 h-5"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth={2}
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5"
-                />
-              </svg>
-            </div>
-            <div>
-              <div className="flex items-center gap-2.5">
-                <h1 className="text-lg font-bold tracking-tight text-white">
-                  Charter Quote Desk
-                </h1>
-                <span className="hidden md:inline-block text-[10px] font-semibold uppercase tracking-[0.16em] px-2 py-0.5 rounded bg-white/10 text-[#DFBE7B]">
-                  Part 135 • 2026 IRS
-                </span>
-              </div>
-              <p className="text-xs text-slate-400">
-                Operator Quote Extraction, Excise Tax Engine &amp; 14 CFR § 295.24 Proposals
-              </p>
-            </div>
+    <div className="min-h-screen bg-[#F7F7F5] print:bg-white text-neutral-900">
+      {/* Clean Architectural Navigation Bar */}
+      <header className="print:hidden bg-white border-b border-neutral-200 sticky top-0 z-20">
+        <div className="max-w-6xl mx-auto px-6 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex items-baseline gap-3">
+            <h1 className="font-editorial text-2xl font-medium tracking-tight text-neutral-900">
+              Charter Quote Desk
+            </h1>
+            <span className="hidden sm:inline-block text-xs text-neutral-400">
+              Part 135 · Part 91 · 2026 IRS Excise · 14 CFR § 295.24
+            </span>
           </div>
 
-          <div className="inline-flex rounded-xl bg-white/[0.07] p-1 border border-white/10 self-start sm:self-auto">
+          <div className="inline-flex rounded-md bg-[#F7F7F5] p-1 border border-neutral-200 self-start sm:self-auto">
             <button
               type="button"
               onClick={() => setViewMode('workbench')}
-              className={`fluent-btn px-4 py-2 rounded-lg text-xs font-semibold ${
+              className={`ui-btn px-3.5 py-1.5 rounded text-xs font-medium ${
                 viewMode === 'workbench'
-                  ? 'bg-white text-[#0B1120] shadow-sm'
-                  : 'text-slate-300 hover:text-white'
+                  ? 'bg-white text-neutral-900 shadow-2xs border border-neutral-200/80'
+                  : 'text-neutral-600 hover:text-neutral-900'
               }`}
             >
               Quote Workbench
@@ -319,10 +314,10 @@ export default function App() {
             <button
               type="button"
               onClick={() => setViewMode('preview')}
-              className={`fluent-btn px-4 py-2 rounded-lg text-xs font-semibold ${
+              className={`ui-btn px-3.5 py-1.5 rounded text-xs font-medium ${
                 viewMode === 'preview'
-                  ? 'bg-[#B58938] text-white shadow-sm'
-                  : 'text-slate-300 hover:text-white'
+                  ? 'bg-[#111827] text-white'
+                  : 'text-neutral-600 hover:text-neutral-900'
               }`}
             >
               Client PDF Preview ({populatedCount}/3)
@@ -332,7 +327,7 @@ export default function App() {
       </header>
 
       {/* Main Content Container */}
-      <main className="max-w-6xl mx-auto px-6 md:px-10 py-8 print:p-0">
+      <main className="max-w-6xl mx-auto px-6 py-7 print:p-0">
         {viewMode === 'preview' ? (
           <ClientProposalSheet
             brokerName={brokerName}
@@ -349,25 +344,25 @@ export default function App() {
             onLoadDemoProposal={handleLoadDemoProposal}
           />
         ) : (
-          <div className="fluent-enter space-y-6">
-            {/* Top Panel: Paste-to-Quote Raw Operator Email Input */}
-            <section className="bg-white rounded-2xl shadow-[0_2px_16px_rgba(11,17,32,0.04)] border border-stone-200/90 p-6 md:p-7 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="view-transition space-y-6">
+            {/* Operator Email Intake */}
+            <section className="bg-white rounded-lg border border-neutral-200 p-6 space-y-3.5">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                 <div>
-                  <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#966E26]">
-                    Step 01 • Intake
-                  </span>
-                  <h2 className="mt-0.5 text-lg font-bold tracking-tight text-[#0B1120]">
-                    Paste Raw Operator Quote Email
+                  <h2 className="text-base font-semibold tracking-tight text-neutral-900">
+                    Operator Quote Intake
                   </h2>
+                  <p className="text-xs text-neutral-500">
+                    Paste raw operator email text to parse aircraft, tail number, route, and base rate.
+                  </p>
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-1.5">
                   {SAMPLE_OPERATOR_EMAILS.map((sample) => (
                     <button
                       key={sample.label}
                       type="button"
                       onClick={() => handleLoadSample(sample.text)}
-                      className="fluent-btn text-xs font-medium px-3 py-1.5 rounded-lg bg-[#F6F5F0] hover:bg-stone-200/80 text-stone-700 border border-stone-300/80"
+                      className="ui-btn text-xs font-medium px-2.5 py-1.5 rounded-md bg-[#F7F7F5] hover:bg-neutral-200/70 text-neutral-700 border border-neutral-300"
                     >
                       {sample.label}
                     </button>
@@ -379,85 +374,99 @@ export default function App() {
                 rows={4}
                 value={rawEmail}
                 onChange={(e) => setRawEmail(e.target.value)}
-                placeholder="Paste raw email from Avinode or direct charter operator..."
-                className="w-full rounded-xl border border-stone-300/90 bg-[#FAF9F6] p-3.5 text-xs leading-relaxed font-mono text-stone-800 focus:bg-white focus:border-[#B58938] focus:ring-2 focus:ring-[#B58938]/20 focus:outline-none transition"
+                placeholder="Paste raw email from Avinode, direct charter operator, or Part 91 flight department..."
+                className="w-full rounded-md border border-neutral-300 bg-[#FAFAF9] p-3 text-xs leading-relaxed font-mono text-neutral-800 focus:bg-white focus:border-neutral-900 focus:outline-none"
               />
 
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <div className="text-xs text-stone-500 space-y-0.5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="text-xs text-neutral-500 space-y-0.5">
                   {parseNotes.map((note, idx) => (
-                    <p key={idx}>• {note}</p>
+                    <p key={idx}>· {note}</p>
                   ))}
                 </div>
                 <button
                   type="button"
                   onClick={() => applyParsedEmail(rawEmail)}
-                  className="fluent-btn inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0B1120] hover:bg-slate-800 text-white text-xs font-semibold shadow-sm"
+                  className="ui-btn px-4 py-2 rounded-md bg-[#111827] hover:bg-neutral-800 text-white text-xs font-medium"
                 >
-                  <svg
-                    className="w-3.5 h-3.5 text-[#DFBE7B]"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    strokeWidth={2}
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"
-                    />
-                  </svg>
                   Extract Quote Details
                 </button>
               </div>
             </section>
 
-            {/* Middle Grid: Active Quote Workbench + Compliance & Tax Ledger */}
+            {/* Middle Grid: Trip Parameters + Ledger & Compliance */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {/* Left Card: Trip, Margin & 2026 IRS Tax Inputs */}
-              <div className="bg-white rounded-2xl shadow-[0_2px_16px_rgba(11,17,32,0.04)] border border-stone-200/90 p-6 md:p-7 space-y-5">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#966E26]">
-                      Step 02 • Flight &amp; Margin
-                    </span>
-                    <h2 className="mt-0.5 text-lg font-bold tracking-tight text-[#0B1120]">
-                      Aircraft, Routing &amp; Tax Parameters
-                    </h2>
-                  </div>
+              {/* Left Card: Aircraft, Regulatory Mode & Tax Inputs */}
+              <div className="bg-white rounded-lg border border-neutral-200 p-6 space-y-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-base font-semibold tracking-tight text-neutral-900">
+                    Trip & Regulatory Parameters
+                  </h2>
                   {activeEditingSlot && (
-                    <span className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-amber-100/80 text-[#87611D] border border-amber-300/60">
-                      Editing Option 0{activeEditingSlot}
+                    <span className="text-xs font-medium px-2 py-0.5 rounded bg-amber-100/80 text-amber-900 border border-amber-300/60">
+                      Editing Option {activeEditingSlot}
                     </span>
                   )}
                 </div>
 
+                {/* Part 135 vs Part 91 Operating Rules Selector */}
+                <div>
+                  <label className="block text-xs font-medium text-neutral-600 mb-1.5">
+                    Operating Authority
+                  </label>
+                  <div className="grid grid-cols-2 gap-2 rounded-md bg-[#F7F7F5] p-1 border border-neutral-200">
+                    <button
+                      type="button"
+                      onClick={() => setOperatingPart('part_135')}
+                      className={`ui-btn py-1.5 px-3 rounded text-xs font-medium ${
+                        operatingPart === 'part_135'
+                          ? 'bg-white text-neutral-900 shadow-2xs border border-neutral-200'
+                          : 'text-neutral-600 hover:text-neutral-900'
+                      }`}
+                    >
+                      Part 135 (Commercial Charter)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setOperatingPart('part_91')}
+                      className={`ui-btn py-1.5 px-3 rounded text-xs font-medium ${
+                        operatingPart === 'part_91'
+                          ? 'bg-[#111827] text-white'
+                          : 'text-neutral-600 hover:text-neutral-900'
+                      }`}
+                    >
+                      Part 91 (Owner / Dry Lease)
+                    </button>
+                  </div>
+                </div>
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-stone-500">
+                    <label className="block text-xs font-medium text-neutral-600">
                       Tail Number
                     </label>
                     <input
                       type="text"
                       value={tailInput}
                       onChange={(e) => setTailInput(e.target.value)}
-                      className="mt-1.5 w-full rounded-xl border border-stone-300/90 px-3.5 py-2 text-sm font-mono font-semibold uppercase text-[#0B1120] focus:border-[#B58938] focus:ring-2 focus:ring-[#B58938]/20 focus:outline-none transition"
+                      className="mt-1 w-full rounded-md border border-neutral-300 px-3 py-1.5 text-sm font-mono font-medium uppercase text-neutral-900 focus:border-neutral-900 focus:outline-none"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-stone-500">
+                    <label className="block text-xs font-medium text-neutral-600">
                       Aircraft Model
                     </label>
                     <input
                       type="text"
                       value={aircraftType}
                       onChange={(e) => setAircraftType(e.target.value)}
-                      className="mt-1.5 w-full rounded-xl border border-stone-300/90 px-3.5 py-2 text-sm font-medium text-[#0B1120] focus:border-[#B58938] focus:ring-2 focus:ring-[#B58938]/20 focus:outline-none transition"
+                      className="mt-1 w-full rounded-md border border-neutral-300 px-3 py-1.5 text-sm text-neutral-900 focus:border-neutral-900 focus:outline-none"
                     />
                   </div>
                 </div>
 
+                {/* Quick Fleet Selector (Shows Part 135 and Part 91 tails) */}
                 <div className="flex flex-wrap gap-1.5">
                   {sampleFleet.map((plane) => (
                     <button
@@ -467,16 +476,21 @@ export default function App() {
                         setTailInput(plane.tailNumber)
                         setAircraftType(plane.aircraftType)
                       }}
-                      className="fluent-btn text-[11px] font-mono px-2.5 py-1 rounded-lg bg-[#F6F5F0] hover:bg-stone-200/80 text-stone-700 border border-stone-200"
+                      className={`ui-btn text-[11px] font-mono px-2 py-0.5 rounded border ${
+                        plane.operatingPart === 'part_91'
+                          ? 'bg-slate-100 hover:bg-slate-200/80 text-slate-800 border-slate-300'
+                          : 'bg-[#F7F7F5] hover:bg-neutral-200/70 text-neutral-700 border-neutral-200'
+                      }`}
                     >
-                      {plane.tailNumber} ({plane.homeBaseIcao})
+                      {plane.tailNumber} (
+                      {plane.operatingPart === 'part_91' ? 'P91' : plane.homeBaseIcao})
                     </button>
                   ))}
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-stone-500">
+                    <label className="block text-xs font-medium text-neutral-600">
                       Routing
                     </label>
                     <input
@@ -487,37 +501,43 @@ export default function App() {
                         syncRouteTaxDefaults(e.target.value)
                       }}
                       placeholder="e.g., KFXE -> KTEB"
-                      className="mt-1.5 w-full rounded-xl border border-stone-300/90 px-3.5 py-2 text-sm font-mono uppercase text-[#0B1120] focus:border-[#B58938] focus:ring-2 focus:ring-[#B58938]/20 focus:outline-none transition"
+                      className="mt-1 w-full rounded-md border border-neutral-300 px-3 py-1.5 text-sm font-mono uppercase text-neutral-900 focus:border-neutral-900 focus:outline-none"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-stone-500">
-                      Operator Quote (USD)
+                    <label className="block text-xs font-medium text-neutral-600">
+                      {operatingPart === 'part_91'
+                        ? 'Direct Trip / Lease Cost (USD)'
+                        : 'Operator Quote (USD)'}
                     </label>
                     <input
                       type="number"
                       value={operatorQuoteUsd}
                       onChange={(e) => setOperatorQuoteUsd(Number(e.target.value))}
-                      className="mt-1.5 w-full rounded-xl border border-stone-300/90 px-3.5 py-2 text-sm font-mono tabular-nums text-[#0B1120] focus:border-[#B58938] focus:ring-2 focus:ring-[#B58938]/20 focus:outline-none transition"
+                      className="mt-1 w-full rounded-md border border-neutral-300 px-3 py-1.5 text-sm font-mono tabular-nums text-neutral-900 focus:border-neutral-900 focus:outline-none"
                     />
                   </div>
                 </div>
 
-                <label className="flex items-center gap-2.5 text-xs font-medium text-stone-700 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={taxesIncluded}
-                    onChange={(e) => setTaxesIncluded(e.target.checked)}
-                    className="rounded border-stone-300 text-[#B58938] focus:ring-[#B58938]"
-                  />
-                  Operator quote already includes federal taxes (reverse-calculate base)
-                </label>
+                {operatingPart === 'part_135' && (
+                  <label className="flex items-center gap-2 text-xs text-neutral-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={taxesIncluded}
+                      onChange={(e) => setTaxesIncluded(e.target.checked)}
+                      className="rounded border-neutral-300 text-neutral-900"
+                    />
+                    Operator quote already includes federal taxes (reverse-calculate base)
+                  </label>
+                )}
 
                 <div className="grid grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-stone-500">
-                      Markup %
+                    <label className="block text-xs font-medium text-neutral-600">
+                      {operatingPart === 'part_91'
+                        ? 'Coord / Mgmt Fee %'
+                        : 'Broker Markup %'}
                     </label>
                     <input
                       type="number"
@@ -527,12 +547,12 @@ export default function App() {
                       onChange={(e) =>
                         setBrokerMarkupPercent(Number(e.target.value))
                       }
-                      className="mt-1.5 w-full rounded-xl border border-stone-300/90 px-3 py-2 text-sm font-mono tabular-nums text-[#0B1120] focus:border-[#B58938] focus:outline-none"
+                      className="mt-1 w-full rounded-md border border-neutral-300 px-3 py-1.5 text-sm font-mono tabular-nums text-neutral-900 focus:border-neutral-900 focus:outline-none"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-stone-500">
+                    <label className="block text-xs font-medium text-neutral-600">
                       Passengers
                     </label>
                     <input
@@ -541,12 +561,12 @@ export default function App() {
                       max="19"
                       value={passengerCount}
                       onChange={(e) => setPassengerCount(Number(e.target.value))}
-                      className="mt-1.5 w-full rounded-xl border border-stone-300/90 px-3 py-2 text-sm font-mono tabular-nums text-[#0B1120] focus:border-[#B58938] focus:outline-none"
+                      className="mt-1 w-full rounded-md border border-neutral-300 px-3 py-1.5 text-sm font-mono tabular-nums text-neutral-900 focus:border-neutral-900 focus:outline-none"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-stone-500">
+                    <label className="block text-xs font-medium text-neutral-600">
                       Segments
                     </label>
                     <input
@@ -555,94 +575,101 @@ export default function App() {
                       max="10"
                       value={segmentCount}
                       onChange={(e) => setSegmentCount(Number(e.target.value))}
-                      className="mt-1.5 w-full rounded-xl border border-stone-300/90 px-3 py-2 text-sm font-mono tabular-nums text-[#0B1120] focus:border-[#B58938] focus:outline-none"
+                      className="mt-1 w-full rounded-md border border-neutral-300 px-3 py-1.5 text-sm font-mono tabular-nums text-neutral-900 focus:border-neutral-900 focus:outline-none"
                     />
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-stone-500">
-                      2026 IRS Tax Regime
-                    </label>
-                    <select
-                      value={taxRegime}
-                      onChange={(e) =>
-                        setTaxRegime(e.target.value as TripTaxRegime)
-                      }
-                      className="mt-1.5 w-full rounded-xl border border-stone-300/90 px-3 py-2 text-xs font-medium bg-white text-[#0B1120] focus:border-[#B58938] focus:outline-none"
-                    >
-                      <option value="domestic_or_225_zone">
-                        Domestic / 225-Mi Zone (7.5% + $5.30/seg)
-                      </option>
-                      <option value="international">
-                        International ($23.40/pax Arr/Dep)
-                      </option>
-                    </select>
-                  </div>
-
-                  {taxRegime === 'domestic_or_225_zone' ? (
-                    <div className="flex items-end pb-2">
-                      <label className="flex items-center gap-2 text-xs font-medium text-stone-700 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={isRuralExempt}
-                          onChange={(e) => setIsRuralExempt(e.target.checked)}
-                          className="rounded border-stone-300 text-[#B58938]"
-                        />
-                        Rural airport segment exemption
-                      </label>
-                    </div>
-                  ) : (
+                {operatingPart === 'part_135' ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-stone-500">
-                        US Intl Events (Arr + Dep)
+                      <label className="block text-xs font-medium text-neutral-600">
+                        2026 IRS Tax Regime
                       </label>
-                      <input
-                        type="number"
-                        min="1"
-                        max="4"
-                        value={intlDeparturesArrivals}
+                      <select
+                        value={taxRegime}
                         onChange={(e) =>
-                          setIntlDeparturesArrivals(Number(e.target.value))
+                          setTaxRegime(e.target.value as TripTaxRegime)
                         }
-                        className="mt-1.5 w-full rounded-xl border border-stone-300/90 px-3 py-2 text-sm font-mono tabular-nums focus:border-[#B58938] focus:outline-none"
-                      />
+                        className="mt-1 w-full rounded-md border border-neutral-300 px-3 py-1.5 text-xs bg-white text-neutral-900 focus:border-neutral-900 focus:outline-none"
+                      >
+                        <option value="domestic_or_225_zone">
+                          Domestic / 225-Mi Zone (7.5% + $5.30/seg)
+                        </option>
+                        <option value="international">
+                          International ($23.40/pax Arr/Dep)
+                        </option>
+                      </select>
                     </div>
-                  )}
-                </div>
 
-                {routeFlag.isLikelyBahamas225Zone && (
-                  <p className="text-xs text-[#87611D] bg-amber-50/90 border border-amber-300/70 rounded-xl px-3.5 py-2.5 leading-relaxed">
+                    {taxRegime === 'domestic_or_225_zone' ? (
+                      <div className="flex items-end pb-1.5">
+                        <label className="flex items-center gap-2 text-xs text-neutral-700 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={isRuralExempt}
+                            onChange={(e) => setIsRuralExempt(e.target.checked)}
+                            className="rounded border-neutral-300 text-neutral-900"
+                          />
+                          Rural airport segment exemption
+                        </label>
+                      </div>
+                    ) : (
+                      <div>
+                        <label className="block text-xs font-medium text-neutral-600">
+                          US Intl Events (Arr + Dep)
+                        </label>
+                        <input
+                          type="number"
+                          min="1"
+                          max="4"
+                          value={intlDeparturesArrivals}
+                          onChange={(e) =>
+                            setIntlDeparturesArrivals(Number(e.target.value))
+                          }
+                          className="mt-1 w-full rounded-md border border-neutral-300 px-3 py-1.5 text-sm font-mono tabular-nums focus:border-neutral-900 focus:outline-none"
+                        />
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-700 bg-slate-100 border border-slate-300 rounded-md px-3 py-2 leading-relaxed">
+                    Part 91 non-commercial mode active: IRC § 4261 commercial 7.5% FET and segment fees are set to $0.00 (fuel excise taxes apply at the pump).
+                  </p>
+                )}
+
+                {operatingPart === 'part_135' && routeFlag.isLikelyBahamas225Zone && (
+                  <p className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-md px-3 py-2 leading-relaxed">
                     Bahamas routing detected: flights within 225 miles of the US border generally remain subject to domestic 7.5% FET under IRC § 4262(a).
                   </p>
                 )}
 
-                <hr className="border-stone-200/80" />
+                <hr className="border-neutral-200" />
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-stone-500">
-                      Brokerage Name
+                    <label className="block text-xs font-medium text-neutral-600">
+                      Brokerage / Desk Name
                     </label>
                     <input
                       type="text"
                       value={brokerName}
                       onChange={(e) => setBrokerName(e.target.value)}
-                      className="mt-1.5 w-full rounded-xl border border-stone-300/90 px-3.5 py-2 text-xs font-medium text-[#0B1120] focus:border-[#B58938] focus:outline-none"
+                      className="mt-1 w-full rounded-md border border-neutral-300 px-3 py-1.5 text-xs text-neutral-900 focus:border-neutral-900 focus:outline-none"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-stone-500">
+                    <label className="block text-xs font-medium text-neutral-600">
                       14 CFR § 295.24 Capacity
                     </label>
                     <select
                       value={capacity}
+                      disabled={operatingPart === 'part_91'}
                       onChange={(e) =>
                         setCapacity(e.target.value as BrokerCapacity)
                       }
-                      className="mt-1.5 w-full rounded-xl border border-stone-300/90 px-3 py-2 text-xs font-medium bg-white text-[#0B1120] focus:border-[#B58938] focus:outline-none"
+                      className="mt-1 w-full rounded-md border border-neutral-300 px-3 py-1.5 text-xs bg-white text-neutral-900 disabled:bg-neutral-100 disabled:text-neutral-400 focus:border-neutral-900 focus:outline-none"
                     >
                       <option value="agent_of_charterer">
                         Agent of the Charterer
@@ -658,29 +685,29 @@ export default function App() {
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
-                  <div className="space-y-2">
-                    <label className="flex items-center gap-2 text-xs font-medium text-stone-700 cursor-pointer">
+                  <div className="space-y-1.5">
+                    <label className="flex items-center gap-2 text-xs text-neutral-700 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={carriesInsurance}
                         onChange={(e) => setCarriesInsurance(e.target.checked)}
-                        className="rounded border-stone-300 text-[#B58938]"
+                        className="rounded border-neutral-300 text-neutral-900"
                       />
                       Broker liability policy active
                     </label>
-                    <label className="flex items-center gap-2 text-xs font-medium text-stone-700 cursor-pointer">
+                    <label className="flex items-center gap-2 text-xs text-neutral-700 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={hasRelationship}
                         onChange={(e) => setHasRelationship(e.target.checked)}
-                        className="rounded border-stone-300 text-[#B58938]"
+                        className="rounded border-neutral-300 text-neutral-900"
                       />
                       Carrier corporate affiliation
                     </label>
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-stone-500">
+                    <label className="block text-xs font-medium text-neutral-600">
                       Broker Insurance Limit
                     </label>
                     <input
@@ -688,28 +715,23 @@ export default function App() {
                       disabled={!carriesInsurance}
                       value={insuranceLimit}
                       onChange={(e) => setInsuranceLimit(e.target.value)}
-                      className="mt-1.5 w-full rounded-xl border border-stone-300/90 px-3.5 py-2 text-xs font-mono disabled:bg-stone-100 disabled:text-stone-400"
+                      className="mt-1 w-full rounded-md border border-neutral-300 px-3 py-1.5 text-xs font-mono disabled:bg-neutral-100 disabled:text-neutral-400"
                     />
                   </div>
                 </div>
               </div>
 
-              {/* Right Card: Itemized 2026 Tax Ledger + Save to 3-Option Proposal */}
-              <div className="bg-white rounded-2xl shadow-[0_2px_16px_rgba(11,17,32,0.04)] border border-stone-200/90 p-6 md:p-7 flex flex-col justify-between space-y-5">
+              {/* Right Card: Itemized Ledger & Regulatory Verification */}
+              <div className="bg-white rounded-lg border border-neutral-200 p-6 flex flex-col justify-between space-y-5">
                 <div className="space-y-4">
-                  <div>
-                    <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#966E26]">
-                      Step 03 • Audit &amp; Ledger
-                    </span>
-                    <h2 className="mt-0.5 text-lg font-bold tracking-tight text-[#0B1120]">
-                      Client Ledger &amp; Compliance Verification
-                    </h2>
-                  </div>
+                  <h2 className="text-base font-semibold tracking-tight text-neutral-900">
+                    Pricing Ledger & Compliance
+                  </h2>
 
                   {/* Save to Option 1 / 2 / 3 Action Bar */}
-                  <div className="rounded-xl bg-[#0B1120] p-4 space-y-2.5 text-white">
-                    <span className="block text-[10px] font-semibold uppercase tracking-[0.18em] text-[#DFBE7B]">
-                      Assign Aircraft to Client Proposal Slot
+                  <div className="rounded-md bg-[#F7F7F5] border border-neutral-200 p-3 space-y-2">
+                    <span className="block text-xs font-medium text-neutral-600">
+                      Save current quote to proposal comparison:
                     </span>
                     <div className="grid grid-cols-3 gap-2">
                       {([1, 2, 3] as const).map((slotNum) => {
@@ -719,15 +741,15 @@ export default function App() {
                             key={slotNum}
                             type="button"
                             onClick={() => handleSaveToSlot(slotNum)}
-                            className={`fluent-btn text-xs font-semibold py-2 px-2 rounded-lg ${
+                            className={`ui-btn text-xs font-medium py-1.5 px-2 rounded-md ${
                               isOccupied
-                                ? 'bg-white/15 hover:bg-white/25 text-white border border-white/15'
-                                : 'bg-[#B58938] hover:bg-[#9E752C] text-white'
+                                ? 'bg-white hover:bg-neutral-100 text-neutral-900 border border-neutral-300'
+                                : 'bg-[#111827] hover:bg-neutral-800 text-white'
                             }`}
                           >
                             {isOccupied
-                              ? `Update Option 0${slotNum}`
-                              : `Save Option 0${slotNum}`}
+                              ? `Update Option ${slotNum}`
+                              : `Save to Option ${slotNum}`}
                           </button>
                         )
                       })}
@@ -735,112 +757,163 @@ export default function App() {
                   </div>
 
                   {/* 2026 IRS Tax Summary Card */}
-                  <div className="rounded-xl bg-[#F6F5F0] border border-stone-200/90 p-4 space-y-2 text-xs tabular-nums">
-                    <div className="flex justify-between text-stone-600">
-                      <span>Net Operator Base Charter</span>
-                      <span className="font-mono font-medium text-stone-800">
+                  <div className="rounded-md bg-[#F7F7F5] border border-neutral-200 p-4 space-y-2 text-xs tabular-nums">
+                    <div className="flex justify-between text-neutral-600">
+                      <span>
+                        {operatingPart === 'part_91'
+                          ? 'Direct Trip / Dry-Lease Base'
+                          : 'Net Operator Base Charter'}
+                      </span>
+                      <span className="font-mono text-neutral-900">
                         {formatUsd(taxBreakdown.netOperatorBaseUsd)}
                       </span>
                     </div>
-                    <div className="flex justify-between text-stone-600">
-                      <span>Broker Service Fee ({brokerMarkupPercent}%)</span>
-                      <span className="font-mono font-medium text-stone-800">
+                    <div className="flex justify-between text-neutral-600">
+                      <span>
+                        {operatingPart === 'part_91'
+                          ? `Coordination / Mgmt Fee (${brokerMarkupPercent}%)`
+                          : `Broker Service Fee (${brokerMarkupPercent}%)`}
+                      </span>
+                      <span className="font-mono text-neutral-900">
                         {formatUsd(taxBreakdown.brokerMarkupUsd)}
                       </span>
                     </div>
-                    <div className="flex justify-between font-semibold text-stone-800 border-t border-stone-200 pt-2">
-                      <span>Taxable Charter Subtotal</span>
+                    <div className="flex justify-between font-medium text-neutral-800 border-t border-neutral-200 pt-2">
+                      <span>Subtotal</span>
                       <span className="font-mono">
                         {formatUsd(taxBreakdown.taxableCharterSubtotalUsd)}
                       </span>
                     </div>
 
-                    {taxRegime === 'domestic_or_225_zone' ? (
+                    {operatingPart === 'part_91' ? (
+                      <div className="flex justify-between text-neutral-600">
+                        <span>Commercial FET & Segment Fees (Part 91 Exempt)</span>
+                        <span className="font-mono text-neutral-900">$0.00</span>
+                      </div>
+                    ) : taxRegime === 'domestic_or_225_zone' ? (
                       <>
-                        <div className="flex justify-between text-stone-600">
+                        <div className="flex justify-between text-neutral-600">
                           <span>2026 US Federal Excise Tax (7.5%)</span>
-                          <span className="font-mono font-medium text-stone-800">
+                          <span className="font-mono text-neutral-900">
                             {formatUsd(taxBreakdown.fetPercentageTaxUsd)}
                           </span>
                         </div>
-                        <div className="flex justify-between text-stone-600">
+                        <div className="flex justify-between text-neutral-600">
                           <span>
                             2026 Domestic Segment Tax ({passengerCount} pax ×{' '}
                             {isRuralExempt ? 0 : segmentCount} seg × $5.30)
                           </span>
-                          <span className="font-mono font-medium text-stone-800">
+                          <span className="font-mono text-neutral-900">
                             {formatUsd(taxBreakdown.domesticSegmentTaxUsd)}
                           </span>
                         </div>
                       </>
                     ) : (
-                      <div className="flex justify-between text-stone-600">
+                      <div className="flex justify-between text-neutral-600">
                         <span>
                           2026 Intl Air Travel Facilities Tax ({passengerCount} pax ×{' '}
                           {intlDeparturesArrivals} × $23.40)
                         </span>
-                        <span className="font-mono font-medium text-stone-800">
+                        <span className="font-mono text-neutral-900">
                           {formatUsd(taxBreakdown.internationalFacilityTaxUsd)}
                         </span>
                       </div>
                     )}
 
-                    <div className="flex justify-between text-base font-bold text-[#0B1120] border-t border-stone-300 pt-2.5">
+                    <div className="flex justify-between text-sm font-semibold text-neutral-900 border-t border-neutral-300 pt-2">
                       <span>Client All-In Total</span>
-                      <span className="font-mono text-[#966E26]">
+                      <span className="font-mono text-neutral-900">
                         {formatUsd(taxBreakdown.clientGrandTotalUsd)}
                       </span>
                     </div>
                   </div>
 
-                  {/* Part 135 Badge */}
-                  {complianceResult.isVerifiedPart135 &&
-                  complianceResult.aircraft ? (
-                    <div className="rounded-xl bg-emerald-950/[0.04] border border-emerald-800/20 p-3.5">
-                      <div className="flex items-center justify-between">
-                        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-emerald-900">
-                          <span className="w-2 h-2 rounded-full bg-emerald-600" />
+                  {/* Regulatory Badge (Part 91 Mode vs Part 135 Verified vs Illegal Charter Alert) */}
+                  {operatingPart === 'part_91' ? (
+                    <div className="rounded-md bg-slate-100/80 border border-slate-300 p-3.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-semibold text-slate-900">
+                          14 CFR Part 91 — Non-Commercial Flight
+                        </span>
+                        <span className="text-[11px] font-medium text-slate-600">
+                          Owner / Dry Lease
+                        </span>
+                      </div>
+                      <p className="mt-1 text-sm font-medium text-neutral-900">
+                        {complianceResult.aircraft?.carrierLegalName ||
+                          'Lessee / Owner Operational Control'}
+                      </p>
+                      <p className="text-xs text-neutral-600 mt-0.5">
+                        Exempt from commercial 7.5% FET · Subject to 14 CFR § 91.23 dry-lease rules
+                      </p>
+                      {complianceResult.warnings.length > 0 && (
+                        <p className="mt-2 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded p-2">
+                          {complianceResult.warnings[0]}
+                        </p>
+                      )}
+                    </div>
+                  ) : complianceResult.isVerifiedPart135 &&
+                    complianceResult.aircraft ? (
+                    <div className="rounded-md bg-emerald-50/60 border border-emerald-200 p-3.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-semibold text-emerald-900">
                           Verified Part 135 OpSpecs D085
                         </span>
-                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-emerald-900/10 text-emerald-950">
+                        <span className="text-[11px] font-medium text-emerald-800">
                           {complianceResult.aircraft.safetyRating}
                         </span>
                       </div>
-                      <p className="mt-1.5 text-sm font-bold text-[#0B1120]">
+                      <p className="mt-1 text-sm font-medium text-neutral-900">
                         {complianceResult.aircraft.carrierLegalName}
                       </p>
-                      <p className="text-xs text-stone-600 mt-0.5">
-                        Cert #{complianceResult.aircraft.certificateDesignator} •{' '}
+                      <p className="text-xs text-neutral-600 mt-0.5">
+                        Cert #{complianceResult.aircraft.certificateDesignator} ·{' '}
                         {complianceResult.aircraft.aircraftType} (
                         {complianceResult.aircraft.maxPassengers} pax)
                       </p>
                     </div>
                   ) : (
-                    <div className="rounded-xl bg-red-950/[0.04] border border-red-800/25 p-3.5">
-                      <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-red-800">
-                        Compliance Alert — Part 135 Unverified
-                      </span>
-                      <p className="mt-1 text-xs text-red-950 leading-relaxed">
-                        {complianceResult.warnings[0]}
-                      </p>
+                    <div className="rounded-md bg-red-50/70 border border-red-200 p-3.5 space-y-2.5">
+                      <div>
+                        <span className="text-xs font-semibold text-red-800">
+                          {complianceResult.aircraft?.operatingPart === 'part_91'
+                            ? 'Illegal Charter Guardrail — Part 91 Aircraft'
+                            : 'Compliance Alert — Part 135 Unverified'}
+                        </span>
+                        <p className="mt-1 text-xs text-red-900 leading-relaxed">
+                          {complianceResult.warnings[0]}
+                        </p>
+                      </div>
+
+                      {complianceResult.aircraft?.operatingPart === 'part_91' && (
+                        <button
+                          type="button"
+                          onClick={() => setOperatingPart('part_91')}
+                          className="ui-btn text-xs font-medium px-3 py-1.5 rounded bg-[#111827] hover:bg-neutral-800 text-white"
+                        >
+                          Switch to Part 91 Owner / Dry Lease Mode
+                        </button>
+                      )}
                     </div>
                   )}
 
-                  {/* 14 CFR Part 295 Block */}
+                  {/* Regulatory Disclosure Block */}
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-stone-500">
-                        Generated 14 CFR § 295.24 Disclosure
+                      <span className="text-xs font-medium text-neutral-600">
+                        {operatingPart === 'part_91'
+                          ? '14 CFR Part 91 Operational Control Notice'
+                          : '14 CFR § 295.24 Mandatory Disclosure'}
                       </span>
                       <button
                         type="button"
                         onClick={handleCopy}
-                        className="fluent-btn text-xs font-semibold px-3 py-1 rounded-lg bg-[#0B1120] text-white hover:bg-slate-800"
+                        className="ui-btn text-xs font-medium px-2.5 py-1 rounded bg-neutral-100 hover:bg-neutral-200 text-neutral-800 border border-neutral-300"
                       >
                         {copied ? 'Copied' : 'Copy Text'}
                       </button>
                     </div>
-                    <pre className="whitespace-pre-wrap font-sans text-xs leading-relaxed bg-[#FAF9F6] border border-stone-200 rounded-xl p-3.5 text-stone-700">
+                    <pre className="whitespace-pre-wrap font-sans text-xs leading-relaxed bg-[#FAFAF9] border border-neutral-200 rounded-md p-3.5 text-neutral-700">
                       {complianceResult.disclosureText}
                     </pre>
                   </div>

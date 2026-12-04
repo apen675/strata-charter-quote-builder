@@ -56,6 +56,7 @@ export default function ProposalComparisonDeck({
   const buildOptionCompliance = (option: ProposalOption) =>
     verifyAndBuildPart295Disclosure({
       tailNumber: option.tailNumber,
+      operatingPart: option.operatingPart,
       brokerCompanyName: brokerName,
       brokerCapacity,
       hasCarrierRelationship,
@@ -67,13 +68,18 @@ export default function ProposalComparisonDeck({
 
   const handleCopySingleOption = (option: ProposalOption) => {
     const compliance = buildOptionCompliance(option)
+    const regTag =
+      option.operatingPart === 'part_91'
+        ? '14 CFR Part 91 (Owner / Dry Lease)'
+        : '14 CFR Part 135 Commercial Charter'
+
     const text = [
-      `OPTION ${option.slotNumber} — ${option.tierLabel.toUpperCase()}`,
+      `OPTION ${option.slotNumber} — ${option.tierLabel.toUpperCase()} [${regTag}]`,
       `Aircraft: ${option.aircraftType || 'TBD'} (${option.tailNumber || 'Tail TBD'})`,
       `Routing: ${option.routeInput || 'TBD'} | Passengers: ${option.passengerCount}`,
-      `Charter & Broker Service Subtotal: ${formatUsd(option.taxBreakdown.taxableCharterSubtotalUsd)}`,
+      `Charter / Trip Subtotal: ${formatUsd(option.taxBreakdown.taxableCharterSubtotalUsd)}`,
       `2026 Federal Excise Taxes & Fees: ${formatUsd(option.taxBreakdown.totalIrsTaxesUsd)}`,
-      `All-In Client Total: ${formatUsd(option.taxBreakdown.clientGrandTotalUsd)}`,
+      `All-In Total: ${formatUsd(option.taxBreakdown.clientGrandTotalUsd)}`,
       '',
       compliance.disclosureText,
     ].join('\n')
@@ -87,7 +93,7 @@ export default function ProposalComparisonDeck({
     if (populatedSlots.length === 0) return
 
     const headerLines = [
-      `PRIVATE AIR CHARTER PROPOSAL — ${brokerName.toUpperCase()}`,
+      `PRIVATE AVIATION PROPOSAL — ${brokerName.toUpperCase()}`,
       `Prepared for: ${clientName.trim() || 'Valued Client'}`,
       `Target Departure Date: ${tripDate.trim() || 'Flexible / Upon Confirmation'}`,
       '====================================================================',
@@ -95,11 +101,16 @@ export default function ProposalComparisonDeck({
 
     const optionBlocks = populatedSlots.map((option) => {
       const compliance = buildOptionCompliance(option)
+      const regTag =
+        option.operatingPart === 'part_91'
+          ? '14 CFR Part 91 (Owner / Dry Lease)'
+          : '14 CFR Part 135 Commercial Charter'
+
       return [
-        `OPTION ${option.slotNumber}: ${option.tierLabel}`,
+        `OPTION ${option.slotNumber}: ${option.tierLabel} (${regTag})`,
         `• Aircraft: ${option.aircraftType || 'Aircraft TBD'} (Tail: ${option.tailNumber || 'TBD'})`,
         `• Routing: ${option.routeInput || 'Route TBD'} (${option.passengerCount} Passengers)`,
-        `• Charter Subtotal: ${formatUsd(option.taxBreakdown.taxableCharterSubtotalUsd)}`,
+        `• Subtotal: ${formatUsd(option.taxBreakdown.taxableCharterSubtotalUsd)}`,
         `• 2026 IRS Taxes & Segment Fees: ${formatUsd(option.taxBreakdown.totalIrsTaxesUsd)}`,
         `• TOTAL ALL-IN PRICE: ${formatUsd(option.taxBreakdown.clientGrandTotalUsd)}`,
         '',
@@ -121,7 +132,7 @@ export default function ProposalComparisonDeck({
             Client Proposal Comparison
           </h2>
           <p className="mt-0.5 text-xs text-neutral-500">
-            Compare up to three aircraft options side by side, verify Part 135 status, and export a client PDF.
+            Compare up to three aircraft options side by side, verify Part 135 or Part 91 rules, and export a client PDF.
           </p>
         </div>
 
@@ -226,10 +237,11 @@ export default function ProposalComparisonDeck({
               }`}
             >
               <div className="space-y-3">
-                {/* Slot Header & Editable Tier Label */}
+                {/* Slot Header & Regulatory Pill */}
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
-                    Option {slotNum}
+                    Option {slotNum} ·{' '}
+                    {option.operatingPart === 'part_91' ? 'Part 91' : 'Part 135'}
                   </span>
                   {isEditing ? (
                     <span className="text-[11px] font-medium text-amber-800 bg-amber-100/80 px-2 py-0.5 rounded">
@@ -259,8 +271,24 @@ export default function ProposalComparisonDeck({
                   </p>
                 </div>
 
-                {/* Part 135 & Safety Status */}
-                {compliance.isVerifiedPart135 && compliance.aircraft ? (
+                {/* Regulatory Status Box */}
+                {option.operatingPart === 'part_91' ? (
+                  <div className="rounded-md bg-slate-100/80 border border-slate-300 p-2.5 text-xs">
+                    <div className="flex items-center justify-between font-medium text-slate-900">
+                      <span>14 CFR Part 91</span>
+                      <span className="text-[11px] text-slate-600">
+                        Owner / Dry Lease
+                      </span>
+                    </div>
+                    <p className="text-neutral-700 mt-1 truncate">
+                      {compliance.aircraft?.carrierLegalName ||
+                        'Lessee / Owner Operational Control'}
+                    </p>
+                    <p className="text-neutral-500 text-[11px] mt-0.5">
+                      Non-Commercial · Exempt from IRC § 4261 FET
+                    </p>
+                  </div>
+                ) : compliance.isVerifiedPart135 && compliance.aircraft ? (
                   <div className="rounded-md bg-emerald-50/60 border border-emerald-200 p-2.5 text-xs">
                     <div className="flex items-center justify-between font-medium text-emerald-900">
                       <span>Part 135 Verified</span>
@@ -279,10 +307,14 @@ export default function ProposalComparisonDeck({
                 ) : (
                   <div className="rounded-md bg-red-50/70 border border-red-200 p-2.5 text-xs text-red-900">
                     <span className="font-semibold block text-red-800">
-                      Unverified Part 135 Tail
+                      {compliance.aircraft?.operatingPart === 'part_91'
+                        ? 'Illegal Charter Risk — Part 91 Tail'
+                        : 'Unverified Part 135 Tail'}
                     </span>
                     <span className="text-red-800/90 mt-0.5 block">
-                      Verify air carrier certificate before sending.
+                      {compliance.aircraft?.operatingPart === 'part_91'
+                        ? 'Switch option to Part 91 Dry Lease or use a Part 135 tail.'
+                        : 'Verify air carrier certificate before sending.'}
                     </span>
                   </div>
                 )}
@@ -290,13 +322,21 @@ export default function ProposalComparisonDeck({
                 {/* Pricing Ledger */}
                 <div className="rounded-md bg-[#F7F7F5] border border-neutral-200 p-3 space-y-1.5 text-xs tabular-nums">
                   <div className="flex justify-between text-neutral-600">
-                    <span>Charter + Flight Mgmt</span>
+                    <span>
+                      {option.operatingPart === 'part_91'
+                        ? 'Trip / Dry-Lease Subtotal'
+                        : 'Charter + Flight Mgmt'}
+                    </span>
                     <span className="font-mono text-neutral-800">
                       {formatUsd(option.taxBreakdown.taxableCharterSubtotalUsd)}
                     </span>
                   </div>
                   <div className="flex justify-between text-neutral-600">
-                    <span>2026 IRS Taxes & Fees</span>
+                    <span>
+                      {option.operatingPart === 'part_91'
+                        ? 'Commercial FET (Part 91 Exempt)'
+                        : '2026 IRS Taxes & Fees'}
+                    </span>
                     <span className="font-mono text-neutral-800">
                       {formatUsd(option.taxBreakdown.totalIrsTaxesUsd)}
                     </span>
@@ -335,8 +375,10 @@ export default function ProposalComparisonDeck({
                   className="ui-btn w-full text-xs font-medium py-2 px-3 rounded-md bg-[#111827] hover:bg-neutral-800 text-white"
                 >
                   {copiedSlot === slotNum
-                    ? 'Copied Option + Disclosure'
-                    : 'Copy Option + § 295.24'}
+                    ? 'Copied Option + Notice'
+                    : option.operatingPart === 'part_91'
+                      ? 'Copy Option + Part 91 Notice'
+                      : 'Copy Option + § 295.24'}
                 </button>
               </div>
             </div>

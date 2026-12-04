@@ -8,14 +8,10 @@ import type {
 
 const part135Fleet = fleetData as Part135AircraftRecord[]
 
-/**
- * Cleans pasted tail numbers (removes spaces/hyphens, uppercases, adds leading 'N' for US numeric starts).
- */
 export function normalizeTailNumber(rawInput: string): string {
   const cleaned = rawInput.trim().toUpperCase().replace(/[\s-]+/g, '')
   if (!cleaned) return ''
 
-  // If someone pasted "350FX" without the N prefix, prepend N
   if (/^[1-9][0-9A-Z]{1,4}$/.test(cleaned)) {
     return `N${cleaned}`
   }
@@ -23,9 +19,6 @@ export function normalizeTailNumber(rawInput: string): string {
   return cleaned
 }
 
-/**
- * Looks up a normalized tail number in the local FAA Part 135 fleet JSON.
- */
 export function findPart135Aircraft(
   rawTail: string
 ): Part135AircraftRecord | null {
@@ -53,9 +46,6 @@ function formatCapacityStatement(
   }
 }
 
-/**
- * Verifies Part 135 status and generates mandatory 14 CFR § 295.24 written disclosures.
- */
 export function verifyAndBuildPart295Disclosure(
   input: Part295DisclosureInput
 ): TailVerificationResult {
@@ -63,8 +53,52 @@ export function verifyAndBuildPart295Disclosure(
   const aircraft = findPart135Aircraft(normalizedTail)
   const warnings: string[] = []
 
+  const isPart91Aircraft = Boolean(
+    aircraft?.operatingPart === 'part_91' || input.operatingPart === 'part_91'
+  )
+
+  const formattedPrice = new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+  }).format(input.quotedTotalUsd || 0)
+
+  // Branch A: Part 91 Owner / Dry Lease Mode
+  if (input.operatingPart === 'part_91') {
+    if (aircraft && aircraft.operatingPart === 'part_135') {
+      warnings.push(
+        `${normalizedTail} is an active Part 135 commercial charter aircraft (${aircraft.carrierLegalName}). Verify whether this trip is a true Part 91 owner/dry-lease flight or should be quoted under Part 135 with 7.5% FET.`
+      )
+    }
+
+    const ownerLine = aircraft
+      ? `${aircraft.carrierLegalName} | Aircraft: ${aircraft.aircraftType} (${aircraft.tailNumber})`
+      : `Aircraft Tail: ${normalizedTail || 'TBD'} (Private / Non-Commercial Part 91 Registry)`
+
+    const disclosureText = [
+      '14 CFR PART 91 NON-COMMERCIAL OPERATIONAL CONTROL NOTICE',
+      `1. Registered Owner / Lessee Aircraft: ${ownerLine}`,
+      `2. Operational Control (14 CFR § 91.3 / § 91.23): This flight is conducted strictly under 14 CFR Part 91 non-commercial operating rules. Full operational control rests exclusively with the aircraft owner or dry lessee—not ${input.brokerCompanyName} or any Part 135 direct air carrier.`,
+      `3. Prohibition on Common Carriage: No commercial air transportation ("holding out" for compensation or hire) is being offered or sold. Any dry-lease arrangement must comply with 14 CFR § 91.23 Truth-in-Leasing requirements, and flight crew must be engaged independently by the lessee.`,
+      `4. 2026 Federal Tax Treatment (IRC § 4261): Estimated Trip / Dry-Lease Cost is ${formattedPrice}. Because this is a non-commercial Part 91 operation, commercial 7.5% Federal Excise Tax and domestic segment fees do not apply (non-commercial aviation fuel taxes apply at the pump).`,
+    ].join('\n\n')
+
+    return {
+      normalizedTail,
+      isVerifiedPart135: false,
+      isPart91Aircraft: true,
+      aircraft,
+      warnings,
+      disclosureText,
+    }
+  }
+
+  // Branch B: Part 135 Commercial Charter Mode
   if (!normalizedTail) {
     warnings.push('Enter an aircraft tail number to verify Part 135 operational control.')
+  } else if (aircraft && aircraft.operatingPart === 'part_91') {
+    warnings.push(
+      `ILLEGAL CHARTER ALERT (${normalizedTail}): Listed as a 14 CFR Part 91 non-commercial aircraft under ${aircraft.carrierLegalName}. Brokers cannot legally sell Part 91 flights as commercial charter. Switch to a verified Part 135 tail or change mode to Part 91 Owner / Dry Lease.`
+    )
   } else if (!aircraft) {
     warnings.push(
       `UNVERIFIED TAIL (${normalizedTail}): Not found in the Part 135 OpSpecs D085 database. Verify air carrier certificate before quoting to avoid illegal Part 91 charter exposure.`
@@ -75,11 +109,14 @@ export function verifyAndBuildPart295Disclosure(
     )
   }
 
-  const isVerifiedPart135 = Boolean(aircraft && aircraft.d085Verified)
+  const isVerifiedPart135 = Boolean(
+    aircraft && aircraft.operatingPart === 'part_135' && aircraft.d085Verified
+  )
 
-  const carrierLine = aircraft
-    ? `${aircraft.carrierLegalName}${aircraft.dbaName ? ` (d/b/a ${aircraft.dbaName})` : ''} — FAA Part 135 Certificate #${aircraft.certificateDesignator} | Aircraft: ${aircraft.aircraftType} (${aircraft.tailNumber})`
-    : `[UNVERIFIED CARRIER — DO NOT EXECUTE CONTRACT UNTIL PART 135 CERTIFICATE FOR ${normalizedTail || 'TAIL'} IS CONFIRMED]`
+  const carrierLine =
+    aircraft && aircraft.operatingPart === 'part_135'
+      ? `${aircraft.carrierLegalName}${aircraft.dbaName ? ` (d/b/a ${aircraft.dbaName})` : ''} — FAA Part 135 Certificate #${aircraft.certificateDesignator} | Aircraft: ${aircraft.aircraftType} (${aircraft.tailNumber})`
+      : `[UNVERIFIED PART 135 CARRIER — DO NOT EXECUTE CHARTER CONTRACT UNTIL PART 135 CERTIFICATE FOR ${normalizedTail || 'TAIL'} IS CONFIRMED]`
 
   const relationshipLine = input.hasCarrierRelationship
     ? `Business Relationship: ${input.relationshipDetails?.trim() || 'Affiliated business relationship exists between broker and direct air carrier.'}`
@@ -88,11 +125,6 @@ export function verifyAndBuildPart295Disclosure(
   const insuranceLine = input.carriesBrokerLiabilityInsurance
     ? `Liability Insurance: ${input.brokerCompanyName} maintains non-owned/charter broker liability insurance (${input.brokerLiabilityLimit?.trim() || 'coverage limit on file'}) in addition to the direct air carrier's primary aviation liability policy.`
     : `Liability Insurance: ${input.brokerCompanyName} does not carry separate broker aviation liability insurance; passenger and third-party liability coverage is provided solely by the direct air carrier in operational control.`
-
-  const formattedPrice = new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-  }).format(input.quotedTotalUsd || 0)
 
   const priceLine = input.taxesIncluded
     ? `Total Quoted Price: ${formattedPrice} (inclusive of 7.5% U.S. Federal Excise Tax and applicable domestic segment fees). Additional post-flight charges may apply only for client-requested extras or weather/operational contingencies (such as de-icing, hangarage, international overflight/handling fees, Wi-Fi usage, or bespoke catering).`
@@ -110,6 +142,7 @@ export function verifyAndBuildPart295Disclosure(
   return {
     normalizedTail,
     isVerifiedPart135,
+    isPart91Aircraft,
     aircraft,
     warnings,
     disclosureText,
