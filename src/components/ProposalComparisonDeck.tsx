@@ -18,6 +18,7 @@ interface ProposalComparisonDeckProps {
   onClearSlot: (slotNumber: 1 | 2 | 3) => void
   onUpdateTierLabel: (slotNumber: 1 | 2 | 3, label: string) => void
   onLoadDemoProposal: () => void
+  onOpenPreview: () => void
 }
 
 function formatUsd(amount: number): string {
@@ -43,6 +44,7 @@ export default function ProposalComparisonDeck({
   onClearSlot,
   onUpdateTierLabel,
   onLoadDemoProposal,
+  onOpenPreview,
 }: ProposalComparisonDeckProps) {
   const [copiedAll, setCopiedAll] = useState(false)
   const [copiedSlot, setCopiedSlot] = useState<number | null>(null)
@@ -112,42 +114,50 @@ export default function ProposalComparisonDeck({
   }
 
   return (
-    <section className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 space-y-5">
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-slate-200 pb-4">
+    <section className="bg-white rounded-lg border border-neutral-200 p-6 space-y-5">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-neutral-200 pb-4">
         <div>
-          <h2 className="text-lg font-bold text-slate-900">
-            4. Client 3-Option Side-by-Side Proposal Deck
+          <h2 className="text-base font-semibold tracking-tight text-neutral-900">
+            Client Proposal Comparison
           </h2>
-          <p className="text-xs text-slate-500">
-            Save up to three vetted aircraft options above, compare pricing and safety ratings side by side, and copy the complete client proposal.
+          <p className="mt-0.5 text-xs text-neutral-500">
+            Compare up to three aircraft options side by side, verify Part 135 status, and export a client PDF.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={onLoadDemoProposal}
-            className="text-xs font-semibold px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300"
+            className="ui-btn text-xs font-medium px-3 py-2 rounded-md bg-neutral-100 hover:bg-neutral-200/80 text-neutral-700 border border-neutral-300"
           >
-            Load 3-Option Demo Fleet
+            Load Sample Fleet
           </button>
           <button
             type="button"
             disabled={populatedSlots.length === 0}
             onClick={handleCopyFullProposal}
-            className="text-xs font-semibold px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 text-white shadow-sm"
+            className="ui-btn text-xs font-medium px-3.5 py-2 rounded-md bg-white hover:bg-neutral-50 disabled:bg-neutral-100 disabled:text-neutral-400 text-neutral-900 border border-neutral-300"
           >
             {copiedAll
-              ? 'Copied Full Proposal!'
-              : `Copy Full Proposal (${populatedSlots.length}/3 Options)`}
+              ? 'Copied Proposal'
+              : `Copy Email Text (${populatedSlots.length}/3)`}
+          </button>
+          <button
+            type="button"
+            disabled={populatedSlots.length === 0}
+            onClick={onOpenPreview}
+            className="ui-btn text-xs font-medium px-4 py-2 rounded-md bg-[#111827] hover:bg-neutral-800 disabled:bg-neutral-200 disabled:text-neutral-400 text-white"
+          >
+            Preview Client PDF
           </button>
         </div>
       </div>
 
       {/* Proposal Header Metadata */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-lg border border-slate-200">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-[#F7F7F5] p-4 rounded-md border border-neutral-200">
         <div>
-          <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+          <label className="block text-xs font-medium text-neutral-600">
             Client / Principal Name
           </label>
           <input
@@ -155,26 +165,26 @@ export default function ProposalComparisonDeck({
             value={clientName}
             onChange={(e) => onClientNameChange(e.target.value)}
             placeholder="e.g., Meridian Capital Partners"
-            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm focus:border-blue-600 focus:outline-none"
+            className="mt-1 w-full rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm text-neutral-900 focus:border-neutral-900 focus:outline-none"
           />
         </div>
 
         <div>
-          <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
-            Target Trip Date(s)
+          <label className="block text-xs font-medium text-neutral-600">
+            Target Departure Date
           </label>
           <input
             type="text"
             value={tripDate}
             onChange={(e) => onTripDateChange(e.target.value)}
-            placeholder="e.g., Dec 19, 2026"
-            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm focus:border-blue-600 focus:outline-none"
+            placeholder="e.g., December 19, 2026"
+            className="mt-1 w-full rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm text-neutral-900 focus:border-neutral-900 focus:outline-none"
           />
         </div>
       </div>
 
       {/* 3-Column Comparison Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {([1, 2, 3] as const).map((slotNum) => {
           const option = slots[slotNum - 1]
           const isEditing = activeEditingSlot === slotNum
@@ -183,14 +193,14 @@ export default function ProposalComparisonDeck({
             return (
               <div
                 key={slotNum}
-                className="rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-6 flex flex-col items-center justify-center text-center min-h-[300px]"
+                className="rounded-lg border border-dashed border-neutral-300 bg-[#FAFAF9] p-6 flex flex-col items-center justify-center text-center min-h-[300px]"
               >
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                  Option {slotNum} Slot Empty
+                <span className="font-mono text-xs font-medium text-neutral-400">
+                  OPTION {slotNum}
                 </span>
-                <p className="mt-2 text-xs text-slate-500 max-w-[220px]">
-                  Configure an aircraft in the workspace above and click{' '}
-                  <span className="font-semibold text-slate-700">
+                <p className="mt-2 text-xs text-neutral-500 max-w-[210px] leading-relaxed">
+                  Configure an aircraft above and click{' '}
+                  <span className="font-medium text-neutral-700">
                     Save to Option {slotNum}
                   </span>
                   .
@@ -200,87 +210,100 @@ export default function ProposalComparisonDeck({
           }
 
           const compliance = buildOptionCompliance(option)
+          const isRecommended =
+            option.tierLabel.toLowerCase().includes('recommended') ||
+            (populatedSlots.length === 3 && option.slotNumber === 2)
 
           return (
             <div
               key={slotNum}
-              className={`rounded-xl border p-5 flex flex-col justify-between space-y-4 transition ${
+              className={`surface-card rounded-lg border p-5 flex flex-col justify-between space-y-4 ${
                 isEditing
-                  ? 'border-blue-600 ring-2 ring-blue-100 bg-blue-50/20'
-                  : 'border-slate-200 bg-white shadow-sm'
+                  ? 'border-amber-700 bg-amber-50/20'
+                  : isRecommended
+                    ? 'border-neutral-900 bg-white'
+                    : 'border-neutral-200 bg-white hover:border-neutral-300'
               }`}
             >
               <div className="space-y-3">
                 {/* Slot Header & Editable Tier Label */}
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded bg-slate-900 text-white">
+                  <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
                     Option {slotNum}
                   </span>
-                  {isEditing && (
-                    <span className="text-xs font-semibold text-blue-700">
-                      Editing in Workspace
+                  {isEditing ? (
+                    <span className="text-[11px] font-medium text-amber-800 bg-amber-100/80 px-2 py-0.5 rounded">
+                      Editing
                     </span>
-                  )}
+                  ) : isRecommended ? (
+                    <span className="text-[11px] font-medium text-neutral-800 bg-neutral-100 border border-neutral-300 px-2 py-0.5 rounded">
+                      Recommended
+                    </span>
+                  ) : null}
                 </div>
 
                 <input
                   type="text"
                   value={option.tierLabel}
                   onChange={(e) => onUpdateTierLabel(slotNum, e.target.value)}
-                  className="w-full rounded border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 focus:border-blue-600 focus:bg-white focus:outline-none"
+                  className="w-full rounded-md border border-neutral-200 bg-[#F7F7F5] px-2.5 py-1 text-xs font-medium text-neutral-800 focus:border-neutral-900 focus:bg-white focus:outline-none"
                 />
 
                 {/* Aircraft & Tail */}
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">
+                  <h3 className="text-base font-semibold tracking-tight text-neutral-900">
                     {option.aircraftType || 'Aircraft Model TBD'}
                   </h3>
-                  <p className="text-xs font-mono text-slate-600 mt-0.5">
-                    Tail: {option.tailNumber || 'TBD'} • {option.routeInput || 'Route TBD'}
+                  <p className="text-xs font-mono text-neutral-500 mt-0.5">
+                    {option.tailNumber || 'TAIL TBD'} · {option.routeInput || 'ROUTE TBD'}
                   </p>
                 </div>
 
                 {/* Part 135 & Safety Status */}
                 {compliance.isVerifiedPart135 && compliance.aircraft ? (
-                  <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-2.5 text-xs">
-                    <div className="flex items-center justify-between font-semibold text-emerald-900">
+                  <div className="rounded-md bg-emerald-50/60 border border-emerald-200 p-2.5 text-xs">
+                    <div className="flex items-center justify-between font-medium text-emerald-900">
                       <span>Part 135 Verified</span>
-                      <span>{compliance.aircraft.safetyRating}</span>
+                      <span className="text-[11px] text-emerald-800">
+                        {compliance.aircraft.safetyRating}
+                      </span>
                     </div>
-                    <p className="text-emerald-800 mt-0.5 truncate">
+                    <p className="text-neutral-700 mt-1 truncate">
                       {compliance.aircraft.carrierLegalName}
                     </p>
-                    <p className="text-emerald-700 text-[11px]">
-                      Cert #{compliance.aircraft.certificateDesignator} • Up to{' '}
+                    <p className="text-neutral-500 text-[11px] mt-0.5">
+                      Cert #{compliance.aircraft.certificateDesignator} · Up to{' '}
                       {compliance.aircraft.maxPassengers} pax
                     </p>
                   </div>
                 ) : (
-                  <div className="rounded-lg bg-red-50 border border-red-200 p-2.5 text-xs text-red-900">
-                    <span className="font-bold uppercase tracking-wide text-[11px] text-red-800 block">
+                  <div className="rounded-md bg-red-50/70 border border-red-200 p-2.5 text-xs text-red-900">
+                    <span className="font-semibold block text-red-800">
                       Unverified Part 135 Tail
                     </span>
-                    Verify air carrier certificate before sending quote.
+                    <span className="text-red-800/90 mt-0.5 block">
+                      Verify air carrier certificate before sending.
+                    </span>
                   </div>
                 )}
 
                 {/* Pricing Ledger */}
-                <div className="rounded-lg bg-slate-50 border border-slate-200 p-3 space-y-1.5 text-xs">
-                  <div className="flex justify-between text-slate-600">
-                    <span>Charter + Broker Fee</span>
-                    <span className="font-mono">
+                <div className="rounded-md bg-[#F7F7F5] border border-neutral-200 p-3 space-y-1.5 text-xs tabular-nums">
+                  <div className="flex justify-between text-neutral-600">
+                    <span>Charter + Flight Mgmt</span>
+                    <span className="font-mono text-neutral-800">
                       {formatUsd(option.taxBreakdown.taxableCharterSubtotalUsd)}
                     </span>
                   </div>
-                  <div className="flex justify-between text-slate-600">
-                    <span>2026 IRS Taxes &amp; Fees</span>
-                    <span className="font-mono">
+                  <div className="flex justify-between text-neutral-600">
+                    <span>2026 IRS Taxes & Fees</span>
+                    <span className="font-mono text-neutral-800">
                       {formatUsd(option.taxBreakdown.totalIrsTaxesUsd)}
                     </span>
                   </div>
-                  <div className="flex justify-between text-sm font-bold text-slate-900 border-t border-slate-200 pt-1.5">
-                    <span>Client All-In Total</span>
-                    <span className="font-mono text-blue-700">
+                  <div className="flex justify-between text-sm font-semibold text-neutral-900 border-t border-neutral-200 pt-1.5">
+                    <span>All-In Total</span>
+                    <span className="font-mono text-neutral-900">
                       {formatUsd(option.taxBreakdown.clientGrandTotalUsd)}
                     </span>
                   </div>
@@ -288,32 +311,32 @@ export default function ProposalComparisonDeck({
               </div>
 
               {/* Card Actions */}
-              <div className="pt-2 border-t border-slate-100 space-y-2">
+              <div className="pt-2 border-t border-neutral-100 space-y-2">
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => onLoadSlotToEditor(option)}
-                    className="text-xs font-semibold py-1.5 px-2.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200"
+                    className="ui-btn text-xs font-medium py-1.5 px-2.5 rounded-md bg-neutral-100 hover:bg-neutral-200/80 text-neutral-900 border border-neutral-300"
                   >
-                    Edit Option
+                    Edit
                   </button>
                   <button
                     type="button"
                     onClick={() => onClearSlot(slotNum)}
-                    className="text-xs font-semibold py-1.5 px-2.5 rounded-lg bg-slate-100 hover:bg-red-50 text-slate-600 hover:text-red-700 border border-slate-200"
+                    className="ui-btn text-xs font-medium py-1.5 px-2.5 rounded-md bg-white hover:bg-red-50 text-neutral-500 hover:text-red-700 border border-neutral-200"
                   >
-                    Clear Slot
+                    Remove
                   </button>
                 </div>
 
                 <button
                   type="button"
                   onClick={() => handleCopySingleOption(option)}
-                  className="w-full text-xs font-semibold py-1.5 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white"
+                  className="ui-btn w-full text-xs font-medium py-2 px-3 rounded-md bg-[#111827] hover:bg-neutral-800 text-white"
                 >
                   {copiedSlot === slotNum
-                    ? 'Copied Option + 295 Disclosure!'
-                    : 'Copy Option + § 295.24 Disclosure'}
+                    ? 'Copied Option + Disclosure'
+                    : 'Copy Option + § 295.24'}
                 </button>
               </div>
             </div>
