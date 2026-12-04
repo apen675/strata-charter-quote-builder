@@ -84,3 +84,19 @@ export interface TaxBreakdownResult {
   totalIrsTaxesUsd: number
   clientGrandTotalUsd: number
 }
+export interface ProposalOption {
+  slotNumber: 1 | 2 | 3
+  tierLabel: string
+  tailNumber: string
+  aircraftType: string
+  routeInput: string
+  operatorQuoteUsd: number
+  taxesIncluded: boolean
+  brokerMarkupPercent: number
+  passengerCount: number
+  segmentCount: number
+  taxRegime: TripTaxRegime
+  isRuralExempt: boolean
+  intlDeparturesArrivals: number
+  taxBreakdown: TaxBreakdownResult
+}

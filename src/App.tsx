@@ -1,8 +1,10 @@
 import { useState } from 'react'
+import ProposalComparisonDeck from './components/ProposalComparisonDeck'
 import fleetData from './data/part135Fleet.json'
 import type {
   BrokerCapacity,
   Part135AircraftRecord,
+  ProposalOption,
   TripTaxRegime,
 } from './types/charter'
 import { verifyAndBuildPart295Disclosure } from './utils/part135Lookup'
@@ -15,6 +17,12 @@ import {
 
 const sampleFleet = fleetData as Part135AircraftRecord[]
 
+const DEFAULT_TIER_LABELS: Record<1 | 2 | 3, string> = {
+  1: 'Value / Turboprop Option',
+  2: 'Recommended Light Jet',
+  3: 'Super-Midsize Cabin Upgrade',
+}
+
 function formatUsd(amount: number): string {
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
@@ -26,6 +34,7 @@ export default function App() {
   const [rawEmail, setRawEmail] = useState(SAMPLE_OPERATOR_EMAILS[0].text)
   const [parseNotes, setParseNotes] = useState<string[]>([])
 
+  // Active Workbench State
   const [tailInput, setTailInput] = useState('N128BC')
   const [aircraftType, setAircraftType] = useState('Embraer Phenom 300E')
   const [routeInput, setRouteInput] = useState('KBCT -> KTEB')
@@ -48,6 +57,18 @@ export default function App() {
   const [insuranceLimit, setInsuranceLimit] = useState('$50,000,000 CSL')
   const [copied, setCopied] = useState(false)
 
+  // 3-Option Client Proposal Deck State
+  const [clientName, setClientName] = useState('Meridian Capital Partners')
+  const [tripDate, setTripDate] = useState('December 19, 2026')
+  const [slots, setSlots] = useState<Array<ProposalOption | null>>([
+    null,
+    null,
+    null,
+  ])
+  const [activeEditingSlot, setActiveEditingSlot] = useState<1 | 2 | 3 | null>(
+    null
+  )
+
   const syncRouteTaxDefaults = (nextRoute: string) => {
     setSegmentCount(countSegmentsFromRoute(nextRoute))
     const intlCheck = detectInternationalRoute(nextRoute)
@@ -60,6 +81,7 @@ export default function App() {
 
   const applyParsedEmail = (emailText: string) => {
     const parsed = parseOperatorEmail(emailText)
+    setActiveEditingSlot(null)
     setTailInput(parsed.tailNumber)
     setAircraftType(parsed.aircraftType)
     setRouteInput(parsed.routeDisplay)
@@ -103,6 +125,135 @@ export default function App() {
     taxesIncluded: true,
   })
 
+  const handleSaveToSlot = (slotNumber: 1 | 2 | 3) => {
+    const existing = slots[slotNumber - 1]
+    const nextOption: ProposalOption = {
+      slotNumber,
+      tierLabel: existing?.tierLabel || DEFAULT_TIER_LABELS[slotNumber],
+      tailNumber: tailInput.trim().toUpperCase(),
+      aircraftType: aircraftType.trim(),
+      routeInput: routeInput.trim().toUpperCase(),
+      operatorQuoteUsd,
+      taxesIncluded,
+      brokerMarkupPercent,
+      passengerCount,
+      segmentCount,
+      taxRegime,
+      isRuralExempt,
+      intlDeparturesArrivals,
+      taxBreakdown,
+    }
+
+    setSlots((prev) => {
+      const copy = [...prev]
+      copy[slotNumber - 1] = nextOption
+      return copy
+    })
+    setActiveEditingSlot(slotNumber)
+  }
+
+  const handleLoadSlotToEditor = (option: ProposalOption) => {
+    setActiveEditingSlot(option.slotNumber)
+    setTailInput(option.tailNumber)
+    setAircraftType(option.aircraftType)
+    setRouteInput(option.routeInput)
+    setOperatorQuoteUsd(option.operatorQuoteUsd)
+    setTaxesIncluded(option.taxesIncluded)
+    setBrokerMarkupPercent(option.brokerMarkupPercent)
+    setPassengerCount(option.passengerCount)
+    setSegmentCount(option.segmentCount)
+    setTaxRegime(option.taxRegime)
+    setIsRuralExempt(option.isRuralExempt)
+    setIntlDeparturesArrivals(option.intlDeparturesArrivals)
+  }
+
+  const handleClearSlot = (slotNumber: 1 | 2 | 3) => {
+    setSlots((prev) => {
+      const copy = [...prev]
+      copy[slotNumber - 1] = null
+      return copy
+    })
+    if (activeEditingSlot === slotNumber) {
+      setActiveEditingSlot(null)
+    }
+  }
+
+  const handleUpdateTierLabel = (slotNumber: 1 | 2 | 3, label: string) => {
+    setSlots((prev) => {
+      const copy = [...prev]
+      const current = copy[slotNumber - 1]
+      if (current) {
+        copy[slotNumber - 1] = { ...current, tierLabel: label }
+      }
+      return copy
+    })
+  }
+
+  const handleLoadDemoProposal = () => {
+    const demoSpecs: Array<{
+      slotNumber: 1 | 2 | 3
+      tierLabel: string
+      tailNumber: string
+      aircraftType: string
+      operatorQuoteUsd: number
+    }> = [
+      {
+        slotNumber: 1,
+        tierLabel: 'Value / Turboprop Option',
+        tailNumber: 'N350FX',
+        aircraftType: 'Beechcraft King Air 350i',
+        operatorQuoteUsd: 13200,
+      },
+      {
+        slotNumber: 2,
+        tierLabel: 'Recommended Light Jet',
+        tailNumber: 'N128BC',
+        aircraftType: 'Embraer Phenom 300E',
+        operatorQuoteUsd: 18400,
+      },
+      {
+        slotNumber: 3,
+        tierLabel: 'Super-Midsize Cabin Upgrade',
+        tailNumber: 'N350PB',
+        aircraftType: 'Bombardier Challenger 350',
+        operatorQuoteUsd: 26900,
+      },
+    ]
+
+    const populated = demoSpecs.map((spec) => {
+      const demoTaxes = calculate2026CharterTaxes({
+        operatorQuoteUsd: spec.operatorQuoteUsd,
+        operatorQuoteIncludesTax: false,
+        brokerMarkupPercent: 8,
+        passengerCount: 6,
+        segmentCount: 1,
+        taxRegime: 'domestic_or_225_zone',
+        isRuralAirportExempt: false,
+        internationalArrivalsAndDepartures: 2,
+      })
+
+      return {
+        slotNumber: spec.slotNumber,
+        tierLabel: spec.tierLabel,
+        tailNumber: spec.tailNumber,
+        aircraftType: spec.aircraftType,
+        routeInput: 'KBCT -> KTEB',
+        operatorQuoteUsd: spec.operatorQuoteUsd,
+        taxesIncluded: false,
+        brokerMarkupPercent: 8,
+        passengerCount: 6,
+        segmentCount: 1,
+        taxRegime: 'domestic_or_225_zone' as TripTaxRegime,
+        isRuralExempt: false,
+        intlDeparturesArrivals: 2,
+        taxBreakdown: demoTaxes,
+      }
+    })
+
+    setSlots(populated)
+    setActiveEditingSlot(null)
+  }
+
   const handleCopy = () => {
     navigator.clipboard.writeText(complianceResult.disclosureText)
     setCopied(true)
@@ -117,7 +268,7 @@ export default function App() {
             Charter Quote Builder
           </h1>
           <p className="mt-1 text-slate-600">
-            Paste-to-Quote Extractor, 2026 IRS Tax Engine &amp; 14 CFR § 295.24 Compliance
+            Paste-to-Quote Extractor, 2026 IRS Tax Engine &amp; 3-Option Part 295 Proposal Builder
           </p>
         </header>
 
@@ -170,13 +321,20 @@ export default function App() {
           </div>
         </section>
 
-        {/* Bottom Grid: Trip & Tax Controls + Compliance & Itemized Total */}
+        {/* Middle Grid: Active Quote Workbench + Compliance & Tax Ledger */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Left Card: Trip, Margin & 2026 IRS Tax Inputs */}
           <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 space-y-4">
-            <h2 className="text-base font-bold text-slate-900">
-              2. Aircraft, Margin &amp; 2026 IRS Tax Parameters
-            </h2>
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-bold text-slate-900">
+                2. Aircraft, Margin &amp; 2026 IRS Tax Parameters
+              </h2>
+              {activeEditingSlot && (
+                <span className="text-xs font-semibold px-2.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
+                  Editing Option {activeEditingSlot}
+                </span>
+              )}
+            </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
@@ -430,22 +588,50 @@ export default function App() {
             </div>
           </div>
 
-          {/* Right Card: Itemized 2026 Tax Ledger + Part 135 & Part 295 Output */}
+          {/* Right Card: Itemized 2026 Tax Ledger + Save to 3-Option Proposal */}
           <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 flex flex-col justify-between space-y-5">
             <div className="space-y-4">
               <h2 className="text-base font-bold text-slate-900">
-                3. Client Pricing Breakdown &amp; Compliance
+                3. Client Pricing Breakdown &amp; Save to Proposal
               </h2>
+
+              {/* Save to Option 1 / 2 / 3 Action Bar */}
+              <div className="rounded-lg bg-blue-50/70 border border-blue-200 p-3.5 space-y-2">
+                <span className="block text-xs font-bold uppercase tracking-wider text-blue-900">
+                  Add Current Quote to Client Comparison Deck
+                </span>
+                <div className="grid grid-cols-3 gap-2">
+                  {([1, 2, 3] as const).map((slotNum) => {
+                    const isOccupied = Boolean(slots[slotNum - 1])
+                    return (
+                      <button
+                        key={slotNum}
+                        type="button"
+                        onClick={() => handleSaveToSlot(slotNum)}
+                        className="text-xs font-semibold py-2 px-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white shadow-sm"
+                      >
+                        {isOccupied
+                          ? `Update Option ${slotNum}`
+                          : `Save to Option ${slotNum}`}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
 
               {/* 2026 IRS Tax Summary Card */}
               <div className="rounded-lg bg-slate-50 border border-slate-200 p-4 space-y-2 text-sm">
                 <div className="flex justify-between text-slate-600">
                   <span>Net Operator Base Charter</span>
-                  <span className="font-mono">{formatUsd(taxBreakdown.netOperatorBaseUsd)}</span>
+                  <span className="font-mono">
+                    {formatUsd(taxBreakdown.netOperatorBaseUsd)}
+                  </span>
                 </div>
                 <div className="flex justify-between text-slate-600">
                   <span>Broker Service Fee ({brokerMarkupPercent}%)</span>
-                  <span className="font-mono">{formatUsd(taxBreakdown.brokerMarkupUsd)}</span>
+                  <span className="font-mono">
+                    {formatUsd(taxBreakdown.brokerMarkupUsd)}
+                  </span>
                 </div>
                 <div className="flex justify-between font-medium text-slate-800 border-t border-slate-200 pt-1.5">
                   <span>Taxable Charter Subtotal</span>
@@ -508,7 +694,8 @@ export default function App() {
                   </p>
                   <p className="text-xs text-slate-600">
                     Cert #{complianceResult.aircraft.certificateDesignator} •{' '}
-                    {complianceResult.aircraft.aircraftType} ({complianceResult.aircraft.maxPassengers} pax)
+                    {complianceResult.aircraft.aircraftType} (
+                    {complianceResult.aircraft.maxPassengers} pax)
                   </p>
                 </div>
               ) : (
@@ -543,6 +730,25 @@ export default function App() {
             </div>
           </div>
         </div>
+
+        {/* Bottom Section: 3-Option Side-by-Side Proposal Comparison Deck */}
+        <ProposalComparisonDeck
+          clientName={clientName}
+          onClientNameChange={setClientName}
+          tripDate={tripDate}
+          onTripDateChange={setTripDate}
+          slots={slots}
+          activeEditingSlot={activeEditingSlot}
+          brokerName={brokerName}
+          brokerCapacity={capacity}
+          hasCarrierRelationship={hasRelationship}
+          carriesBrokerLiabilityInsurance={carriesInsurance}
+          brokerLiabilityLimit={insuranceLimit}
+          onLoadSlotToEditor={handleLoadSlotToEditor}
+          onClearSlot={handleClearSlot}
+          onUpdateTierLabel={handleUpdateTierLabel}
+          onLoadDemoProposal={handleLoadDemoProposal}
+        />
       </div>
     </div>
   )
