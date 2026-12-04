@@ -1,10 +1,26 @@
 import { useState } from 'react'
 import fleetData from './data/part135Fleet.json'
-import type { BrokerCapacity, Part135AircraftRecord } from './types/charter'
+import type {
+  BrokerCapacity,
+  Part135AircraftRecord,
+  TripTaxRegime,
+} from './types/charter'
 import { verifyAndBuildPart295Disclosure } from './utils/part135Lookup'
 import { parseOperatorEmail, SAMPLE_OPERATOR_EMAILS } from './utils/quoteParser'
+import {
+  calculate2026CharterTaxes,
+  countSegmentsFromRoute,
+  detectInternationalRoute,
+} from './utils/taxEngine'
 
 const sampleFleet = fleetData as Part135AircraftRecord[]
+
+function formatUsd(amount: number): string {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+  }).format(amount)
+}
 
 export default function App() {
   const [rawEmail, setRawEmail] = useState(SAMPLE_OPERATOR_EMAILS[0].text)
@@ -13,9 +29,18 @@ export default function App() {
   const [tailInput, setTailInput] = useState('N128BC')
   const [aircraftType, setAircraftType] = useState('Embraer Phenom 300E')
   const [routeInput, setRouteInput] = useState('KBCT -> KTEB')
-  const [quotedTotal, setQuotedTotal] = useState(18400)
+  const [operatorQuoteUsd, setOperatorQuoteUsd] = useState(18400)
   const [taxesIncluded, setTaxesIncluded] = useState(false)
 
+  // 2026 IRS Tax & Margin Controls
+  const [brokerMarkupPercent, setBrokerMarkupPercent] = useState(8)
+  const [passengerCount, setPassengerCount] = useState(6)
+  const [segmentCount, setSegmentCount] = useState(1)
+  const [taxRegime, setTaxRegime] = useState<TripTaxRegime>('domestic_or_225_zone')
+  const [isRuralExempt, setIsRuralExempt] = useState(false)
+  const [intlDeparturesArrivals, setIntlDeparturesArrivals] = useState(2)
+
+  // Broker & 14 CFR Part 295 Controls
   const [brokerName, setBrokerName] = useState('South Florida Air Charter Group')
   const [capacity, setCapacity] = useState<BrokerCapacity>('agent_of_charterer')
   const [hasRelationship, setHasRelationship] = useState(false)
@@ -23,13 +48,29 @@ export default function App() {
   const [insuranceLimit, setInsuranceLimit] = useState('$50,000,000 CSL')
   const [copied, setCopied] = useState(false)
 
+  const syncRouteTaxDefaults = (nextRoute: string) => {
+    setSegmentCount(countSegmentsFromRoute(nextRoute))
+    const intlCheck = detectInternationalRoute(nextRoute)
+    if (intlCheck.hasNonUsAirport && !intlCheck.isLikelyBahamas225Zone) {
+      setTaxRegime('international')
+    } else {
+      setTaxRegime('domestic_or_225_zone')
+    }
+  }
+
   const applyParsedEmail = (emailText: string) => {
     const parsed = parseOperatorEmail(emailText)
     setTailInput(parsed.tailNumber)
     setAircraftType(parsed.aircraftType)
     setRouteInput(parsed.routeDisplay)
-    setQuotedTotal(parsed.basePriceUsd)
+    setOperatorQuoteUsd(parsed.basePriceUsd)
     setTaxesIncluded(parsed.taxesIncluded)
+    if (parsed.passengerCount) {
+      setPassengerCount(parsed.passengerCount)
+    }
+    if (parsed.routeDisplay) {
+      syncRouteTaxDefaults(parsed.routeDisplay)
+    }
     setParseNotes(parsed.confidenceNotes)
   }
 
@@ -38,19 +79,32 @@ export default function App() {
     applyParsedEmail(sampleText)
   }
 
-  const result = verifyAndBuildPart295Disclosure({
+  const routeFlag = detectInternationalRoute(routeInput)
+
+  const taxBreakdown = calculate2026CharterTaxes({
+    operatorQuoteUsd,
+    operatorQuoteIncludesTax: taxesIncluded,
+    brokerMarkupPercent,
+    passengerCount,
+    segmentCount,
+    taxRegime,
+    isRuralAirportExempt: isRuralExempt,
+    internationalArrivalsAndDepartures: intlDeparturesArrivals,
+  })
+
+  const complianceResult = verifyAndBuildPart295Disclosure({
     tailNumber: tailInput,
     brokerCompanyName: brokerName,
     brokerCapacity: capacity,
     hasCarrierRelationship: hasRelationship,
     carriesBrokerLiabilityInsurance: carriesInsurance,
     brokerLiabilityLimit: insuranceLimit,
-    quotedTotalUsd: quotedTotal,
-    taxesIncluded,
+    quotedTotalUsd: taxBreakdown.clientGrandTotalUsd,
+    taxesIncluded: true,
   })
 
   const handleCopy = () => {
-    navigator.clipboard.writeText(result.disclosureText)
+    navigator.clipboard.writeText(complianceResult.disclosureText)
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
   }
@@ -63,7 +117,7 @@ export default function App() {
             Charter Quote Builder
           </h1>
           <p className="mt-1 text-slate-600">
-            Paste-to-Quote Extractor, Part 135 Verification &amp; 14 CFR § 295.24 Compliance
+            Paste-to-Quote Extractor, 2026 IRS Tax Engine &amp; 14 CFR § 295.24 Compliance
           </p>
         </header>
 
@@ -75,7 +129,7 @@ export default function App() {
                 1. Paste Raw Operator Quote Email
               </h2>
               <p className="text-xs text-slate-500">
-                Drop in an email from Avinode or a direct operator to extract tail, aircraft, route, and base rate.
+                Drop in an operator email to extract aircraft, route, passengers, and pricing.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -116,12 +170,12 @@ export default function App() {
           </div>
         </section>
 
-        {/* Bottom Grid: Extracted Quote Fields + Part 135 & Part 295 Output */}
+        {/* Bottom Grid: Trip & Tax Controls + Compliance & Itemized Total */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Left Card: Extracted & Editable Quote Fields */}
+          {/* Left Card: Trip, Margin & 2026 IRS Tax Inputs */}
           <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 space-y-4">
             <h2 className="text-base font-bold text-slate-900">
-              2. Verify Extracted Quote &amp; Broker Settings
+              2. Aircraft, Margin &amp; 2026 IRS Tax Parameters
             </h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -169,12 +223,15 @@ export default function App() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
-                  Extracted Route
+                  Route
                 </label>
                 <input
                   type="text"
                   value={routeInput}
-                  onChange={(e) => setRouteInput(e.target.value)}
+                  onChange={(e) => {
+                    setRouteInput(e.target.value)
+                    syncRouteTaxDefaults(e.target.value)
+                  }}
                   placeholder="e.g., KFXE -> KTEB"
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono uppercase focus:border-blue-600 focus:outline-none"
                 />
@@ -182,12 +239,12 @@ export default function App() {
 
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
-                  Operator Base Quote (USD)
+                  Operator Quote (USD)
                 </label>
                 <input
                   type="number"
-                  value={quotedTotal}
-                  onChange={(e) => setQuotedTotal(Number(e.target.value))}
+                  value={operatorQuoteUsd}
+                  onChange={(e) => setOperatorQuoteUsd(Number(e.target.value))}
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
                 />
               </div>
@@ -200,24 +257,124 @@ export default function App() {
                 onChange={(e) => setTaxesIncluded(e.target.checked)}
                 className="rounded border-slate-300"
               />
-              Operator quote is all-in (7.5% FET &amp; segment fees already included)
+              Operator quote already includes federal taxes (reverse-calculate base)
             </label>
 
-            <hr className="border-slate-200" />
+            <div className="grid grid-cols-3 gap-3 pt-1">
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Broker Markup %
+                </label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="0"
+                  value={brokerMarkupPercent}
+                  onChange={(e) => setBrokerMarkupPercent(Number(e.target.value))}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+                />
+              </div>
 
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
-                Brokerage Name
-              </label>
-              <input
-                type="text"
-                value={brokerName}
-                onChange={(e) => setBrokerName(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
-              />
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Passengers
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  max="19"
+                  value={passengerCount}
+                  onChange={(e) => setPassengerCount(Number(e.target.value))}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Segments
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  max="10"
+                  value={segmentCount}
+                  onChange={(e) => setSegmentCount(Number(e.target.value))}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+                />
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  IRS Tax Regime
+                </label>
+                <select
+                  value={taxRegime}
+                  onChange={(e) => setTaxRegime(e.target.value as TripTaxRegime)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-blue-600 focus:outline-none"
+                >
+                  <option value="domestic_or_225_zone">
+                    Domestic / 225-Mi Zone (7.5% + $5.30/seg)
+                  </option>
+                  <option value="international">
+                    International ($23.40/pax Arrival/Departure)
+                  </option>
+                </select>
+              </div>
+
+              {taxRegime === 'domestic_or_225_zone' ? (
+                <div className="flex items-end pb-2">
+                  <label className="flex items-center gap-2 text-sm text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={isRuralExempt}
+                      onChange={(e) => setIsRuralExempt(e.target.checked)}
+                      className="rounded border-slate-300"
+                    />
+                    Rural airport segment exemption
+                  </label>
+                </div>
+              ) : (
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                    US Intl Events (Arr + Dep)
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="4"
+                    value={intlDeparturesArrivals}
+                    onChange={(e) =>
+                      setIntlDeparturesArrivals(Number(e.target.value))
+                    }
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+                  />
+                </div>
+              )}
+            </div>
+
+            {routeFlag.isLikelyBahamas225Zone && (
+              <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                Bahamas routing detected: flights within 225 miles of the US border generally remain subject to domestic 7.5% FET under IRC § 4262(a).
+              </p>
+            )}
+
+            <hr className="border-slate-200" />
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Brokerage Name
+                </label>
+                <input
+                  type="text"
+                  value={brokerName}
+                  onChange={(e) => setBrokerName(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+                />
+              </div>
+
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
                   14 CFR § 295.24 Capacity
@@ -234,6 +391,29 @@ export default function App() {
                   </option>
                 </select>
               </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+              <div className="space-y-1.5">
+                <label className="flex items-center gap-2 text-xs text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={carriesInsurance}
+                    onChange={(e) => setCarriesInsurance(e.target.checked)}
+                    className="rounded border-slate-300"
+                  />
+                  Broker liability policy active
+                </label>
+                <label className="flex items-center gap-2 text-xs text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={hasRelationship}
+                    onChange={(e) => setHasRelationship(e.target.checked)}
+                    className="rounded border-slate-300"
+                  />
+                  Carrier corporate affiliation
+                </label>
+              </div>
 
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
@@ -248,70 +428,105 @@ export default function App() {
                 />
               </div>
             </div>
-
-            <div className="space-y-1.5">
-              <label className="flex items-center gap-2 text-sm text-slate-700">
-                <input
-                  type="checkbox"
-                  checked={carriesInsurance}
-                  onChange={(e) => setCarriesInsurance(e.target.checked)}
-                  className="rounded border-slate-300"
-                />
-                Broker carries independent liability coverage
-              </label>
-              <label className="flex items-center gap-2 text-sm text-slate-700">
-                <input
-                  type="checkbox"
-                  checked={hasRelationship}
-                  onChange={(e) => setHasRelationship(e.target.checked)}
-                  className="rounded border-slate-300"
-                />
-                Broker has corporate/financial affiliation with carrier
-              </label>
-            </div>
           </div>
 
-          {/* Right Card: Verification Badge & Generated 14 CFR Part 295 Block */}
+          {/* Right Card: Itemized 2026 Tax Ledger + Part 135 & Part 295 Output */}
           <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 flex flex-col justify-between space-y-5">
             <div className="space-y-4">
               <h2 className="text-base font-bold text-slate-900">
-                3. Part 135 &amp; 14 CFR Part 295 Compliance Output
+                3. Client Pricing Breakdown &amp; Compliance
               </h2>
 
-              {result.isVerifiedPart135 && result.aircraft ? (
-                <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-4">
+              {/* 2026 IRS Tax Summary Card */}
+              <div className="rounded-lg bg-slate-50 border border-slate-200 p-4 space-y-2 text-sm">
+                <div className="flex justify-between text-slate-600">
+                  <span>Net Operator Base Charter</span>
+                  <span className="font-mono">{formatUsd(taxBreakdown.netOperatorBaseUsd)}</span>
+                </div>
+                <div className="flex justify-between text-slate-600">
+                  <span>Broker Service Fee ({brokerMarkupPercent}%)</span>
+                  <span className="font-mono">{formatUsd(taxBreakdown.brokerMarkupUsd)}</span>
+                </div>
+                <div className="flex justify-between font-medium text-slate-800 border-t border-slate-200 pt-1.5">
+                  <span>Taxable Charter Subtotal</span>
+                  <span className="font-mono">
+                    {formatUsd(taxBreakdown.taxableCharterSubtotalUsd)}
+                  </span>
+                </div>
+
+                {taxRegime === 'domestic_or_225_zone' ? (
+                  <>
+                    <div className="flex justify-between text-slate-600">
+                      <span>2026 US Federal Excise Tax (7.5%)</span>
+                      <span className="font-mono">
+                        {formatUsd(taxBreakdown.fetPercentageTaxUsd)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-slate-600">
+                      <span>
+                        2026 Domestic Segment Tax ({passengerCount} pax ×{' '}
+                        {isRuralExempt ? 0 : segmentCount} seg × $5.30)
+                      </span>
+                      <span className="font-mono">
+                        {formatUsd(taxBreakdown.domesticSegmentTaxUsd)}
+                      </span>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex justify-between text-slate-600">
+                    <span>
+                      2026 Intl Air Travel Facilities Tax ({passengerCount} pax ×{' '}
+                      {intlDeparturesArrivals} × $23.40)
+                    </span>
+                    <span className="font-mono">
+                      {formatUsd(taxBreakdown.internationalFacilityTaxUsd)}
+                    </span>
+                  </div>
+                )}
+
+                <div className="flex justify-between text-base font-bold text-slate-900 border-t border-slate-300 pt-2">
+                  <span>Client All-In Proposal Total</span>
+                  <span className="font-mono text-blue-700">
+                    {formatUsd(taxBreakdown.clientGrandTotalUsd)}
+                  </span>
+                </div>
+              </div>
+
+              {/* Part 135 Badge */}
+              {complianceResult.isVerifiedPart135 && complianceResult.aircraft ? (
+                <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-3.5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold uppercase tracking-wider text-emerald-800">
                       Verified Part 135 OpSpecs D085
                     </span>
                     <span className="text-xs font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-900">
-                      {result.aircraft.safetyRating}
+                      {complianceResult.aircraft.safetyRating}
                     </span>
                   </div>
-                  <p className="mt-1.5 font-bold text-slate-900">
-                    {result.aircraft.carrierLegalName}
+                  <p className="mt-1 text-sm font-bold text-slate-900">
+                    {complianceResult.aircraft.carrierLegalName}
                   </p>
-                  <p className="text-xs text-slate-600 mt-0.5">
-                    Cert #{result.aircraft.certificateDesignator} •{' '}
-                    {result.aircraft.aircraftType} ({result.aircraft.maxPassengers} pax) • Base:{' '}
-                    {result.aircraft.homeBaseIcao}
+                  <p className="text-xs text-slate-600">
+                    Cert #{complianceResult.aircraft.certificateDesignator} •{' '}
+                    {complianceResult.aircraft.aircraftType} ({complianceResult.aircraft.maxPassengers} pax)
                   </p>
                 </div>
               ) : (
-                <div className="rounded-lg bg-red-50 border border-red-200 p-4">
+                <div className="rounded-lg bg-red-50 border border-red-200 p-3.5">
                   <span className="text-xs font-bold uppercase tracking-wider text-red-800">
                     Compliance Alert — Part 135 Unverified
                   </span>
-                  <p className="mt-1 text-sm text-red-900">
-                    {result.warnings[0]}
+                  <p className="mt-1 text-xs text-red-900">
+                    {complianceResult.warnings[0]}
                   </p>
                 </div>
               )}
 
+              {/* 14 CFR Part 295 Block */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    Generated Client Proposal Disclosure
+                    Generated 14 CFR § 295.24 Disclosure
                   </span>
                   <button
                     type="button"
@@ -321,8 +536,8 @@ export default function App() {
                     {copied ? 'Copied!' : 'Copy Disclosure'}
                   </button>
                 </div>
-                <pre className="whitespace-pre-wrap font-sans text-xs leading-relaxed bg-slate-50 border border-slate-200 rounded-lg p-4 text-slate-800">
-                  {result.disclosureText}
+                <pre className="whitespace-pre-wrap font-sans text-xs leading-relaxed bg-slate-50 border border-slate-200 rounded-lg p-3.5 text-slate-800">
+                  {complianceResult.disclosureText}
                 </pre>
               </div>
             </div>

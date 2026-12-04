@@ -61,3 +61,26 @@ export interface ParsedOperatorQuote {
   passengerCount: number | null
   confidenceNotes: string[]
 }
+export type TripTaxRegime = 'domestic_or_225_zone' | 'international'
+
+export interface TaxCalculationInput {
+  operatorQuoteUsd: number
+  operatorQuoteIncludesTax: boolean
+  brokerMarkupPercent: number
+  passengerCount: number
+  segmentCount: number
+  taxRegime: TripTaxRegime
+  isRuralAirportExempt: boolean
+  internationalArrivalsAndDepartures: number
+}
+
+export interface TaxBreakdownResult {
+  netOperatorBaseUsd: number
+  brokerMarkupUsd: number
+  taxableCharterSubtotalUsd: number
+  fetPercentageTaxUsd: number
+  domesticSegmentTaxUsd: number
+  internationalFacilityTaxUsd: number
+  totalIrsTaxesUsd: number
+  clientGrandTotalUsd: number
+}
