@@ -50,3 +50,14 @@ export interface TailVerificationResult {
   warnings: string[]
   disclosureText: string
 }
+export interface ParsedOperatorQuote {
+  rawText: string
+  tailNumber: string
+  aircraftType: string
+  routeLegs: string[]
+  routeDisplay: string
+  basePriceUsd: number
+  taxesIncluded: boolean
+  passengerCount: number | null
+  confidenceNotes: string[]
+}
