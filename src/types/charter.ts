@@ -6,6 +6,7 @@ export type CabinClass =
   | 'Midsize Jet'
   | 'Super-Midsize Jet'
   | 'Heavy Jet'
+  | 'Part 135 Aircraft'
 
 export type SafetyRating =
   | 'ARGUS Platinum'
@@ -27,12 +28,22 @@ export interface Part135AircraftRecord {
   certificateDesignator: string
   fsdo: string
   aircraftType: string
+  faaMakeModel?: string
+  serialNumber?: string
   cabinClass: CabinClass
   maxPassengers: number
   homeBaseIcao: string
   safetyRating: SafetyRating
   d085Verified: boolean
   lastVerifiedDate: string
+}
+
+export interface RegistryMetadata {
+  sourceLabel: string
+  faaUpdatedDate: string
+  importedAt: string
+  totalAircraftCount: number
+  totalOperatorCount: number
 }
 
 export interface Part295DisclosureInput {

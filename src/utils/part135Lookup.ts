@@ -1,12 +1,70 @@
-import fleetData from '../data/part135Fleet.json'
+import defaultFleetData from '../data/part135Fleet.json'
 import type {
   BrokerCapacity,
   Part135AircraftRecord,
   Part295DisclosureInput,
+  RegistryMetadata,
   TailVerificationResult,
 } from '../types/charter'
 
-const part135Fleet = fleetData as Part135AircraftRecord[]
+const bundledRecords = defaultFleetData as Part135AircraftRecord[]
+
+let activeFleetMap = new Map<string, Part135AircraftRecord>(
+  bundledRecords.map((rec) => [rec.tailNumber.toUpperCase(), rec])
+)
+
+let activeRegistryMeta: RegistryMetadata = {
+  sourceLabel:
+    bundledRecords.length > 20
+      ? 'Bundled FAA Part 135 Fleet'
+      : 'South Florida Starter Sample',
+  faaUpdatedDate: bundledRecords[0]?.lastVerifiedDate || '2026-12-01',
+  importedAt: bundledRecords[0]?.lastVerifiedDate || '2026-12-01',
+  totalAircraftCount: bundledRecords.filter((r) => r.operatingPart === 'part_135').length,
+  totalOperatorCount: new Set(
+    bundledRecords
+      .filter((r) => r.operatingPart === 'part_135')
+      .map((r) => r.certificateDesignator)
+  ).size,
+}
+
+export function setActiveFleetRegistry(
+  records: Part135AircraftRecord[],
+  meta: RegistryMetadata
+): void {
+  activeFleetMap = new Map(
+    records.map((rec) => [rec.tailNumber.toUpperCase(), rec])
+  )
+  activeRegistryMeta = meta
+}
+
+export function resetToBundledFleet(): void {
+  activeFleetMap = new Map(
+    bundledRecords.map((rec) => [rec.tailNumber.toUpperCase(), rec])
+  )
+  activeRegistryMeta = {
+    sourceLabel:
+      bundledRecords.length > 20
+        ? 'Bundled FAA Part 135 Fleet'
+        : 'South Florida Starter Sample',
+    faaUpdatedDate: bundledRecords[0]?.lastVerifiedDate || '2026-12-01',
+    importedAt: bundledRecords[0]?.lastVerifiedDate || '2026-12-01',
+    totalAircraftCount: bundledRecords.filter((r) => r.operatingPart === 'part_135').length,
+    totalOperatorCount: new Set(
+      bundledRecords
+        .filter((r) => r.operatingPart === 'part_135')
+        .map((r) => r.certificateDesignator)
+    ).size,
+  }
+}
+
+export function getActiveRegistryMeta(): RegistryMetadata {
+  return activeRegistryMeta
+}
+
+export function getAllActiveFleetRecords(): Part135AircraftRecord[] {
+  return Array.from(activeFleetMap.values())
+}
 
 export function normalizeTailNumber(rawInput: string): string {
   const cleaned = rawInput.trim().toUpperCase().replace(/[\s-]+/g, '')
@@ -25,11 +83,7 @@ export function findPart135Aircraft(
   const normalized = normalizeTailNumber(rawTail)
   if (!normalized) return null
 
-  return (
-    part135Fleet.find(
-      (record) => record.tailNumber.toUpperCase() === normalized
-    ) ?? null
-  )
+  return activeFleetMap.get(normalized) ?? null
 }
 
 function formatCapacityStatement(
@@ -62,11 +116,10 @@ export function verifyAndBuildPart295Disclosure(
     currency: 'USD',
   }).format(input.quotedTotalUsd || 0)
 
-  // Branch A: Part 91 Owner / Dry Lease Mode
   if (input.operatingPart === 'part_91') {
     if (aircraft && aircraft.operatingPart === 'part_135') {
       warnings.push(
-        `${normalizedTail} is an active Part 135 commercial charter aircraft (${aircraft.carrierLegalName}). Verify whether this trip is a true Part 91 owner/dry-lease flight or should be quoted under Part 135 with 7.5% FET.`
+        `${normalizedTail} is listed on an active FAA Part 135 certificate (${aircraft.carrierLegalName}). Verify whether this flight is a true Part 91 owner/dry-lease trip or should be quoted under Part 135 with 7.5% FET.`
       )
     }
 
@@ -92,7 +145,6 @@ export function verifyAndBuildPart295Disclosure(
     }
   }
 
-  // Branch B: Part 135 Commercial Charter Mode
   if (!normalizedTail) {
     warnings.push('Enter an aircraft tail number to verify Part 135 operational control.')
   } else if (aircraft && aircraft.operatingPart === 'part_91') {
@@ -101,7 +153,7 @@ export function verifyAndBuildPart295Disclosure(
     )
   } else if (!aircraft) {
     warnings.push(
-      `UNVERIFIED TAIL (${normalizedTail}): Not found in the Part 135 OpSpecs D085 database. Verify air carrier certificate before quoting to avoid illegal Part 91 charter exposure.`
+      `UNVERIFIED TAIL (${normalizedTail}): Not found in the loaded FAA Part 135 database (${activeRegistryMeta.totalAircraftCount.toLocaleString()} tails loaded). Confirm the operator's Part 135 certificate or import the latest FAA spreadsheet.`
     )
   } else if (!aircraft.d085Verified) {
     warnings.push(

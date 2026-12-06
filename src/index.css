@@ -2,20 +2,20 @@
 
 @layer base {
   :root {
-    --ease-fluent: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --ease-fluent: cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   body {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    background-color: #f7f7f5;
-    color: #18181b;
-    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: #f3efea;
+    color: #1c1917;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
-  .font-editorial {
-    font-family: 'Newsreader', Georgia, serif;
+  .font-display {
+    font-family: 'Fraunces', Georgia, serif;
+    font-variation-settings: 'SOFT' 50, 'WONK' 1;
   }
 
   code,
@@ -25,10 +25,10 @@
   }
 }
 
-@keyframes pageFadeIn {
+@keyframes editorialFadeIn {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -37,21 +37,27 @@
 }
 
 .view-transition {
-  animation: pageFadeIn 0.28s var(--ease-fluent) both;
+  animation: editorialFadeIn 0.36s var(--ease-fluent) both;
 }
 
 .surface-card {
   transition:
-    border-color 0.2s var(--ease-fluent),
-    background-color 0.2s var(--ease-fluent);
+    transform 0.28s var(--ease-fluent),
+    box-shadow 0.28s var(--ease-fluent),
+    border-color 0.22s ease;
+}
+
+.surface-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px -12px rgba(28, 25, 23, 0.12);
 }
 
 .ui-btn {
   transition:
-    background-color 0.16s ease,
-    border-color 0.16s ease,
-    color 0.16s ease,
-    transform 0.12s var(--ease-fluent);
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease,
+    transform 0.14s var(--ease-fluent);
 }
 
 .ui-btn:active:not(:disabled) {
@@ -70,8 +76,10 @@
     print-color-adjust: exact;
   }
 
-  .view-transition {
+  .view-transition,
+  .surface-card {
     animation: none !important;
     transform: none !important;
+    box-shadow: none !important;
   }
 }
