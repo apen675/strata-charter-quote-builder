@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import ClientProposalSheet from './components/ClientProposalSheet'
 import FaaRegistryBar from './components/FaaRegistryBar'
+import FleetSearchBar from './components/FleetSearchBar'
 import ProposalComparisonDeck from './components/ProposalComparisonDeck'
 import fleetData from './data/part135Fleet.json'
 import type {
@@ -24,7 +25,12 @@ import {
   detectInternationalRoute,
 } from './utils/taxEngine'
 
-const sampleFleet = fleetData as Part135AircraftRecord[]
+const sampleFleet = (
+  Array.isArray(fleetData) ? fleetData : []
+) as Part135AircraftRecord[]
+
+// Change this to whatever PIN you want for the FAA Registry tab
+const REGISTRY_ADMIN_PIN = '1350'
 
 const DEFAULT_TIER_LABELS: Record<1 | 2 | 3, string> = {
   1: 'Value / Turboprop Option',
@@ -40,7 +46,15 @@ function formatUsd(amount: number): string {
 }
 
 export default function App() {
-  const [viewMode, setViewMode] = useState<'workbench' | 'preview'>('workbench')
+  const [viewMode, setViewMode] = useState<'workbench' | 'preview' | 'registry'>(
+    'workbench'
+  )
+  const [isRegistryUnlocked, setIsRegistryUnlocked] = useState<boolean>(() => {
+    return sessionStorage.getItem('fqd_registry_unlocked') === 'true'
+  })
+  const [pinInput, setPinInput] = useState('')
+  const [pinError, setPinError] = useState(false)
+
   const [registryMeta, setRegistryMeta] = useState<RegistryMetadata>(() =>
     getActiveRegistryMeta()
   )
@@ -97,6 +111,26 @@ export default function App() {
 
   const populatedCount = slots.filter(Boolean).length
   const quickSampleButtons = sampleFleet.slice(0, 8)
+
+  const handleUnlockRegistry = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (pinInput.trim() === REGISTRY_ADMIN_PIN) {
+      setIsRegistryUnlocked(true)
+      setPinInput('')
+      setPinError(false)
+      sessionStorage.setItem('fqd_registry_unlocked', 'true')
+    } else {
+      setPinError(true)
+    }
+  }
+
+  const handleLockRegistry = () => {
+    setIsRegistryUnlocked(false)
+    setPinInput('')
+    setPinError(false)
+    sessionStorage.removeItem('fqd_registry_unlocked')
+    setViewMode('workbench')
+  }
 
   const syncRouteTaxDefaults = (nextRoute: string) => {
     setSegmentCount(countSegmentsFromRoute(nextRoute))
@@ -313,17 +347,33 @@ export default function App() {
     <div className="min-h-screen bg-[#09090B] print:bg-white text-zinc-100 print:text-zinc-950">
       {/* Aerospace Command Bar */}
       <header className="print:hidden bg-[#09090B]/95 border-b border-[#26262B] sticky top-0 z-20 backdrop-blur-md">
-        <div className="max-w-6xl mx-auto px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="flex flex-wrap items-baseline gap-3">
-            <h1 className="font-display text-xl sm:text-2xl font-semibold tracking-[-0.02em] text-white">
-              Charter Quote Desk
-            </h1>
-            <span className="hidden md:inline-block text-[11px] uppercase tracking-[0.16em] text-zinc-500">
-              Part 135 · Part 91 · 2026 IRS · 14 CFR § 295.24
-            </span>
+        <div className="max-w-6xl mx-auto px-6 py-4 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+          {/* Title + Compact Search Trigger Directly Underneath */}
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-baseline gap-3">
+              <h1 className="font-display text-xl sm:text-2xl font-semibold tracking-[-0.02em] text-white">
+                Charter Quote Desk
+              </h1>
+              <span className="hidden md:inline-block text-[11px] uppercase tracking-[0.16em] text-zinc-500">
+                Part 135 · Part 91 · 2026 IRS · 14 CFR § 295.24
+              </span>
+            </div>
+
+            <div>
+              <FleetSearchBar
+                totalAircraftCount={registryMeta.totalAircraftCount}
+                onSelectAircraft={(record) => {
+                  setTailInput(record.tailNumber)
+                  setAircraftType(record.aircraftType)
+                  setOperatingPart(record.operatingPart)
+                  setViewMode('workbench')
+                }}
+              />
+            </div>
           </div>
 
-          <div className="inline-flex bg-[#111114] p-1 border border-[#26262B] self-start sm:self-auto">
+          {/* Clean View Switcher */}
+          <div className="inline-flex bg-[#111114] p-1 border border-[#26262B] self-start">
             <button
               type="button"
               onClick={() => setViewMode('workbench')}
@@ -344,7 +394,21 @@ export default function App() {
                   : 'text-zinc-400 hover:text-white'
               }`}
             >
-              Client Proposal ({populatedCount}/3) →
+              Client Proposal ({populatedCount}/3)
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPinError(false)
+                setViewMode('registry')
+              }}
+              className={`aero-btn px-3.5 py-1.5 text-xs font-medium ${
+                viewMode === 'registry'
+                  ? 'bg-zinc-100 text-zinc-950 font-semibold'
+                  : 'text-zinc-400 hover:text-white'
+              }`}
+            >
+              FAA Registry
             </button>
           </div>
         </div>
@@ -367,14 +431,131 @@ export default function App() {
             onBackToEditor={() => setViewMode('workbench')}
             onLoadDemoProposal={handleLoadDemoProposal}
           />
+        ) : viewMode === 'registry' ? (
+          !isRegistryUnlocked ? (
+            <div className="view-transition max-w-md mx-auto mt-10 bg-[#111114] border border-[#26262B] p-6 space-y-5">
+              <div>
+                <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-zinc-400">
+                  Restricted Admin Tab
+                </p>
+                <h2 className="font-display mt-1 text-xl font-semibold tracking-[-0.02em] text-white">
+                  Enter Registry PIN
+                </h2>
+                <p className="mt-1.5 text-xs text-zinc-400 leading-relaxed">
+                  Unlock weekly FAA Part 135 spreadsheet uploads and database reset controls.
+                </p>
+              </div>
+
+              <form onSubmit={handleUnlockRegistry} className="space-y-4">
+                <div>
+                  <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-400">
+                    Admin PIN
+                  </label>
+                  <input
+                    type="password"
+                    inputMode="numeric"
+                    autoFocus
+                    maxLength={8}
+                    value={pinInput}
+                    onChange={(e) => {
+                      setPinInput(e.target.value)
+                      if (pinError) setPinError(false)
+                    }}
+                    placeholder="••••"
+                    className="mt-1 w-full bg-[#09090B] border border-[#2E2E34] px-3.5 py-2.5 text-base tracking-[0.35em] text-white placeholder-zinc-600 focus:border-zinc-400 focus:outline-none"
+                  />
+                  {pinError && (
+                    <p className="mt-1.5 text-xs text-red-400">
+                      Incorrect PIN. Try again.
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="submit"
+                    className="aero-btn flex-1 py-2 px-4 bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-semibold"
+                  >
+                    Unlock Registry →
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPinInput('')
+                      setPinError(false)
+                      setViewMode('workbench')
+                    }}
+                    className="aero-btn py-2 px-4 bg-[#18181C] hover:bg-[#222228] text-zinc-300 border border-[#2E2E34] text-xs font-medium"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            </div>
+          ) : (
+            <div className="view-transition space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                  <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-zinc-400">
+                    Internal Database Maintenance
+                  </p>
+                  <h2 className="font-display mt-1 text-xl font-semibold tracking-[-0.02em] text-white">
+                    Weekly FAA Part 135 Fleet Sync
+                  </h2>
+                </div>
+                <div className="flex items-center gap-2 self-start sm:self-auto">
+                  <button
+                    type="button"
+                    onClick={handleLockRegistry}
+                    className="aero-btn px-3.5 py-2 bg-[#18181C] hover:bg-[#222228] text-zinc-300 border border-[#2E2E34] text-xs font-medium"
+                  >
+                    Lock Tab
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('workbench')}
+                    className="aero-btn px-4 py-2 bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-semibold"
+                  >
+                    ← Back to Workbench
+                  </button>
+                </div>
+              </div>
+
+              <FaaRegistryBar
+                meta={registryMeta}
+                onRegistryUpdated={setRegistryMeta}
+              />
+
+              <div className="bg-[#111114] border border-[#26262B] p-6 grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                <div>
+                  <span className="block uppercase tracking-[0.12em] text-zinc-500 text-[11px]">
+                    Verified Part 135 Tails
+                  </span>
+                  <span className="mt-1 block text-lg font-semibold text-white tabular-nums">
+                    {registryMeta.totalAircraftCount.toLocaleString()}
+                  </span>
+                </div>
+                <div>
+                  <span className="block uppercase tracking-[0.12em] text-zinc-500 text-[11px]">
+                    Active Air Carriers
+                  </span>
+                  <span className="mt-1 block text-lg font-semibold text-white tabular-nums">
+                    {registryMeta.totalOperatorCount.toLocaleString()}
+                  </span>
+                </div>
+                <div>
+                  <span className="block uppercase tracking-[0.12em] text-zinc-500 text-[11px]">
+                    Active Registry Source
+                  </span>
+                  <span className="mt-1 block text-sm font-medium text-emerald-400">
+                    {registryMeta.sourceLabel}
+                  </span>
+                </div>
+              </div>
+            </div>
+          )
         ) : (
           <div className="view-transition space-y-6">
-            {/* Official FAA Part 135 Registry Bar */}
-            <FaaRegistryBar
-              meta={registryMeta}
-              onRegistryUpdated={setRegistryMeta}
-            />
-
             {/* 01 · Operator Quote Intake */}
             <section className="bg-[#111114] border border-[#26262B] p-6 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
@@ -431,10 +612,10 @@ export default function App() {
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-zinc-400">
-                      02 · Flight & Authority
+                      02 · Flight &amp; Authority
                     </p>
                     <h2 className="font-display mt-1 text-xl font-semibold tracking-[-0.02em] text-white">
-                      Aircraft & Tax Parameters
+                      Aircraft &amp; Tax Parameters
                     </h2>
                   </div>
                   {activeEditingSlot && (
@@ -759,10 +940,10 @@ export default function App() {
                 <div className="space-y-4">
                   <div>
                     <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-zinc-400">
-                      03 · Audit & Compliance
+                      03 · Audit &amp; Compliance
                     </p>
                     <h2 className="font-display mt-1 text-xl font-semibold tracking-[-0.02em] text-white">
-                      Pricing Ledger & Disclosures
+                      Pricing Ledger &amp; Disclosures
                     </h2>
                   </div>
 
@@ -825,7 +1006,7 @@ export default function App() {
 
                     {operatingPart === 'part_91' ? (
                       <div className="flex justify-between text-zinc-400">
-                        <span>Commercial FET & Segment Fees (Part 91 Exempt)</span>
+                        <span>Commercial FET &amp; Segment Fees (Part 91 Exempt)</span>
                         <span className="font-medium text-zinc-200">$0.00</span>
                       </div>
                     ) : taxRegime === 'domestic_or_225_zone' ? (
@@ -937,7 +1118,7 @@ export default function App() {
                     </div>
                   )}
 
-                  {/* Clean Structured Regulatory Disclosure (No monospace / no <pre>) */}
+                  {/* Clean Structured Regulatory Disclosure */}
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
                       <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-400">

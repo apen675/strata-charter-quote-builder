@@ -86,6 +86,60 @@ export function findPart135Aircraft(
   return activeFleetMap.get(normalized) ?? null
 }
 
+export function searchActiveFleet(
+  rawQuery: string,
+  limit = 12
+): Part135AircraftRecord[] {
+  const cleaned = rawQuery.trim().toLowerCase()
+  if (!cleaned) return []
+
+  const tokens = cleaned.split(/\s+/).filter(Boolean)
+  const upperQuery = cleaned.toUpperCase()
+  const scoredMatches: Array<{ record: Part135AircraftRecord; score: number }> = []
+
+  for (const record of activeFleetMap.values()) {
+    const searchableText = [
+      record.tailNumber,
+      record.carrierLegalName,
+      record.dbaName ?? '',
+      record.aircraftType,
+      record.faaMakeModel ?? '',
+      record.certificateDesignator,
+      record.homeBaseIcao,
+      record.fsdo,
+    ]
+      .join(' ')
+      .toLowerCase()
+
+    const matchesAllTokens = tokens.every((token) =>
+      searchableText.includes(token)
+    )
+    if (!matchesAllTokens) continue
+
+    let score = 1
+    if (record.tailNumber === upperQuery) {
+      score = 100
+    } else if (record.tailNumber.startsWith(upperQuery)) {
+      score = 50
+    } else if (record.carrierLegalName.toLowerCase().startsWith(cleaned)) {
+      score = 30
+    } else if (record.aircraftType.toLowerCase().includes(cleaned)) {
+      score = 20
+    }
+
+    scoredMatches.push({ record, score })
+  }
+
+  scoredMatches.sort(
+    (a, b) =>
+      b.score - a.score ||
+      a.record.carrierLegalName.localeCompare(b.record.carrierLegalName) ||
+      a.record.tailNumber.localeCompare(b.record.tailNumber)
+  )
+
+  return scoredMatches.slice(0, limit).map((entry) => entry.record)
+}
+
 function formatCapacityStatement(
   brokerName: string,
   capacity: BrokerCapacity
