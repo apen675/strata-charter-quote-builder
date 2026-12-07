@@ -49,6 +49,17 @@ const FAA_TYPE_MAP: Array<{
   { pattern: /FALCON.*2000|DA-?2000/i, label: 'Dassault Falcon 2000', cabinClass: 'Super-Midsize Jet', pax: 10 },
 ]
 
+interface ColumnMapping {
+  holder: number
+  designator: number
+  fsdo: number
+  registration: number
+  serial: number
+  makeModel: number
+}
+
+const VALID_US_TAIL_REGEX = /^N[1-9][0-9A-Z]{1,4}$/
+
 function mapFaaMakeModel(rawCode: string): {
   aircraftType: string
   cabinClass: CabinClass
@@ -87,6 +98,67 @@ function extractAirportFromFsdo(fsdoText: string): string {
   return code.length === 3 ? `K${code}` : code
 }
 
+function detectColumnsByContent(rows: unknown[][]): ColumnMapping | null {
+  const sampleRows = rows.slice(0, 40)
+  const maxCols = sampleRows.reduce((max, r) => Math.max(max, r.length), 0)
+  if (maxCols < 2) return null
+
+  let regCol = -1
+  let bestTailHits = 0
+
+  for (let c = 0; c < maxCols; c++) {
+    let hits = 0
+    for (const row of sampleRows) {
+      const val = normalizeTailNumber(String(row[c] ?? ''))
+      if (VALID_US_TAIL_REGEX.test(val)) {
+        hits++
+      }
+    }
+    if (hits > bestTailHits) {
+      bestTailHits = hits
+      regCol = c
+    }
+  }
+
+  if (regCol === -1 || bestTailHits < 2) return null
+
+  // Find the operator name column (longest average text string, excluding the tail column)
+  let holderCol = -1
+  let bestTextScore = 0
+
+  for (let c = 0; c < maxCols; c++) {
+    if (c === regCol) continue
+    let totalLen = 0
+    let textCells = 0
+
+    for (const row of sampleRows) {
+      const cell = String(row[c] ?? '').trim()
+      if (!cell || /^column\d+$/i.test(cell)) continue
+      if (/[A-Za-z]{3,}/.test(cell)) {
+        totalLen += cell.length
+        textCells++
+      }
+    }
+
+    const avgLen = textCells > 0 ? totalLen / textCells : 0
+    if (textCells >= 2 && avgLen > bestTextScore) {
+      bestTextScore = avgLen
+      holderCol = c
+    }
+  }
+
+  if (holderCol === -1) return null
+
+  return {
+    holder: holderCol,
+    designator: -1,
+    fsdo: -1,
+    registration: regCol,
+    serial: -1,
+    makeModel: -1,
+  }
+}
+
 export function parseFaaPart135Workbook(
   buffer: ArrayBuffer,
   fileName: string
@@ -95,113 +167,163 @@ export function parseFaaPart135Workbook(
   meta: RegistryMetadata
 } {
   const workbook = XLSX.read(buffer, { type: 'array' })
-  const firstSheetName = workbook.SheetNames[0]
-  const worksheet = workbook.Sheets[firstSheetName]
-
-  const rows = XLSX.utils.sheet_to_json<unknown[]>(worksheet, {
-    header: 1,
-    defval: '',
-  })
-
-  // Scan top rows for the FAA "UPDATED:" date and the column header row
-  let faaUpdatedDate = ''
-  let headerRowIndex = -1
-
-  for (let i = 0; i < Math.min(rows.length, 20); i++) {
-    const rowCells = rows[i].map((cell) => String(cell ?? '').trim())
-    const joined = rowCells.join(' ')
-
-    const dateMatch = joined.match(/updated\s*[:\-]?\s*([0-9]{1,2}\/[0-9]{1,2}\/[0-9]{2,4}|[A-Za-z]+\s+\d{1,2},?\s+\d{4})/i)
-    if (dateMatch?.[1]) {
-      faaUpdatedDate = dateMatch[1]
-    }
-
-    const hasRegCol = rowCells.some((c) =>
-      /registration|n-?number|tail/i.test(c)
-    )
-    const hasHolderCol = rowCells.some((c) =>
-      /certificate\s*holder|operator|carrier/i.test(c)
-    )
-
-    if (hasRegCol && hasHolderCol) {
-      headerRowIndex = i
-      break
-    }
-  }
-
-  if (headerRowIndex === -1) {
-    throw new Error(
-      'Could not find the FAA Part 135 column headers (Certificate Holder Name & Registration Number). Make sure you selected the official FAA Part_135_Operator_and_Aircraft.xlsx file.'
-    )
-  }
-
-  const headers = rows[headerRowIndex].map((h) =>
-    String(h ?? '').trim().toLowerCase()
-  )
-
-  const colIdx = {
-    holder: headers.findIndex((h) => /certificate\s*holder|operator/i.test(h)),
-    designator: headers.findIndex((h) => /designator|cert.*num/i.test(h)),
-    fsdo: headers.findIndex((h) => /district\s*office|fsdo|chdo/i.test(h)),
-    registration: headers.findIndex((h) => /registration|n-?number|tail/i.test(h)),
-    serial: headers.findIndex((h) => /serial/i.test(h)),
-    makeModel: headers.findIndex((h) => /make|model|series/i.test(h)),
-  }
-
   const todayIso = new Date().toISOString().slice(0, 10)
   const dedupedByTail = new Map<string, Part135AircraftRecord>()
   const uniqueOperators = new Set<string>()
 
-  for (let r = headerRowIndex + 1; r < rows.length; r++) {
-    const row = rows[r]
-    if (!row || row.length === 0) continue
+  let faaUpdatedDate = ''
+  let lastKnownColIdx: ColumnMapping | null = null
+  const previewSnippets: string[] = []
 
-    const rawTail = String(row[colIdx.registration] ?? '').trim()
-    const normalizedTail = normalizeTailNumber(rawTail)
-    if (!normalizedTail || normalizedTail.length < 3) continue
+  for (const sheetName of workbook.SheetNames) {
+    const worksheet = workbook.Sheets[sheetName]
+    if (!worksheet) continue
 
-    const holderName = String(row[colIdx.holder] ?? '').trim()
-    if (!holderName) continue
-
-    const designator =
-      colIdx.designator >= 0
-        ? String(row[colIdx.designator] ?? '').trim().toUpperCase()
-        : 'PART135'
-    const fsdo =
-      colIdx.fsdo >= 0 ? String(row[colIdx.fsdo] ?? '').trim() : 'FAA FSDO'
-    const serialNumber =
-      colIdx.serial >= 0 ? String(row[colIdx.serial] ?? '').trim() : ''
-    const rawMakeModel =
-      colIdx.makeModel >= 0 ? String(row[colIdx.makeModel] ?? '').trim() : ''
-
-    const mappedModel = mapFaaMakeModel(rawMakeModel)
-    uniqueOperators.add(`${holderName}|${designator}`)
-
-    dedupedByTail.set(normalizedTail, {
-      tailNumber: normalizedTail,
-      operatingPart: 'part_135',
-      carrierLegalName: holderName,
-      certificateDesignator: designator || 'ON-FILE',
-      fsdo: fsdo || 'FAA FSDO',
-      aircraftType: mappedModel.aircraftType,
-      faaMakeModel: rawMakeModel,
-      serialNumber,
-      cabinClass: mappedModel.cabinClass,
-      maxPassengers: mappedModel.maxPassengers,
-      homeBaseIcao: extractAirportFromFsdo(fsdo),
-      safetyRating: 'FAA Part 135 Standard',
-      d085Verified: true,
-      lastVerifiedDate: faaUpdatedDate || todayIso,
+    const rows = XLSX.utils.sheet_to_json<unknown[]>(worksheet, {
+      header: 1,
+      defval: '',
     })
+    if (rows.length === 0) continue
+
+    // Capture a quick preview of the first non-empty row in case we need diagnostics
+    if (previewSnippets.length < 3) {
+      const firstNonEmpty = rows.find((r) =>
+        r.some((cell) => String(cell ?? '').trim() !== '')
+      )
+      if (firstNonEmpty) {
+        previewSnippets.push(
+          `${sheetName}: [${firstNonEmpty
+            .map((c) => String(c ?? '').trim())
+            .filter(Boolean)
+            .slice(0, 6)
+            .join(' | ')}]`
+        )
+      }
+    }
+
+    let headerRowIndex = -1
+    let sheetColIdx: ColumnMapping | null = null
+
+    for (let i = 0; i < Math.min(rows.length, 50); i++) {
+      const rowCells = rows[i].map((cell) => String(cell ?? '').trim())
+      const joined = rowCells.join(' ')
+
+      if (!faaUpdatedDate) {
+        const dateMatch = joined.match(
+          /updated\s*[:\-]?\s*([0-9]{1,2}\/[0-9]{1,2}\/[0-9]{2,4}|[A-Za-z]+\s+\d{1,2},?\s+\d{4})/i
+        )
+        if (dateMatch?.[1]) {
+          faaUpdatedDate = dateMatch[1]
+        }
+      }
+
+      const regCol = rowCells.findIndex((c) =>
+        /registration|n-?number|tail|aircraft\s*id|reg\s*#|reg\s*no/i.test(c)
+      )
+      const holderCol = rowCells.findIndex((c) =>
+        /certificate\s*holder|holder\s*name|operator|carrier|legal\s*name|company|airline/i.test(
+          c
+        )
+      )
+
+      if (regCol !== -1 && holderCol !== -1) {
+        headerRowIndex = i
+        const lowerHeaders = rowCells.map((h) => h.toLowerCase())
+        sheetColIdx = {
+          holder: holderCol,
+          designator: lowerHeaders.findIndex((h) =>
+            /designator|cert.*num|certificate\s*#/i.test(h)
+          ),
+          fsdo: lowerHeaders.findIndex((h) =>
+            /district\s*office|fsdo|chdo|office/i.test(h)
+          ),
+          registration: regCol,
+          serial: lowerHeaders.findIndex((h) => /serial|s\/n/i.test(h)),
+          makeModel: lowerHeaders.findIndex((h) =>
+            /make|model|series|aircraft\s*type/i.test(h)
+          ),
+        }
+        lastKnownColIdx = sheetColIdx
+        break
+      }
+    }
+
+    // Fallback for multi-page PDF-to-Excel tables or headerless sheets
+    let startRow = headerRowIndex + 1
+    if (!sheetColIdx) {
+      const inferred = detectColumnsByContent(rows)
+      if (inferred) {
+        sheetColIdx = inferred
+        startRow = 0
+      } else if (lastKnownColIdx) {
+        sheetColIdx = lastKnownColIdx
+        startRow = 0
+      }
+    }
+
+    if (!sheetColIdx) continue
+
+    for (let r = startRow; r < rows.length; r++) {
+      const row = rows[r]
+      if (!row || row.length === 0) continue
+
+      const rawTail = String(row[sheetColIdx.registration] ?? '').trim()
+      const normalizedTail = normalizeTailNumber(rawTail)
+      if (!VALID_US_TAIL_REGEX.test(normalizedTail)) continue
+
+      const holderName = String(row[sheetColIdx.holder] ?? '').trim()
+      if (!holderName || /^column\d+$/i.test(holderName)) continue
+
+      const designator =
+        sheetColIdx.designator >= 0
+          ? String(row[sheetColIdx.designator] ?? '').trim().toUpperCase()
+          : 'PART135'
+      const fsdo =
+        sheetColIdx.fsdo >= 0
+          ? String(row[sheetColIdx.fsdo] ?? '').trim()
+          : 'FAA FSDO'
+      const serialNumber =
+        sheetColIdx.serial >= 0
+          ? String(row[sheetColIdx.serial] ?? '').trim()
+          : ''
+      const rawMakeModel =
+        sheetColIdx.makeModel >= 0
+          ? String(row[sheetColIdx.makeModel] ?? '').trim()
+          : ''
+
+      const mappedModel = mapFaaMakeModel(rawMakeModel)
+      uniqueOperators.add(`${holderName}|${designator}`)
+
+      dedupedByTail.set(normalizedTail, {
+        tailNumber: normalizedTail,
+        operatingPart: 'part_135',
+        carrierLegalName: holderName,
+        certificateDesignator: designator || 'ON-FILE',
+        fsdo: fsdo || 'FAA FSDO',
+        aircraftType: mappedModel.aircraftType,
+        faaMakeModel: rawMakeModel,
+        serialNumber,
+        cabinClass: mappedModel.cabinClass,
+        maxPassengers: mappedModel.maxPassengers,
+        homeBaseIcao: extractAirportFromFsdo(fsdo),
+        safetyRating: 'FAA Part 135 Standard',
+        d085Verified: true,
+        lastVerifiedDate: faaUpdatedDate || todayIso,
+      })
+    }
   }
 
   if (dedupedByTail.size === 0) {
+    const sampleInfo =
+      previewSnippets.length > 0
+        ? ` Found in file -> ${previewSnippets.join(' ; ')}`
+        : ''
     throw new Error(
-      'No valid aircraft tail numbers were found in that spreadsheet.'
+      `Could not find aircraft tail numbers and operator names in any tab of "${fileName}".${sampleInfo}`
     )
   }
 
-  // Keep sample Part 91 tails in the map so illegal-charter guardrails continue working
+  // Keep sample Part 91 tails so illegal-charter guardrails continue working
   const bundledSamples = defaultFleet as Part135AircraftRecord[]
   for (const sample of bundledSamples) {
     if (sample.operatingPart === 'part_91' && !dedupedByTail.has(sample.tailNumber)) {
