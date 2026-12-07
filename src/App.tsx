@@ -29,9 +29,6 @@ const sampleFleet = (
   Array.isArray(fleetData) ? fleetData : []
 ) as Part135AircraftRecord[]
 
-// Change this to whatever PIN you want for the FAA Registry tab
-const REGISTRY_ADMIN_PIN = '1350'
-
 const DEFAULT_TIER_LABELS: Record<1 | 2 | 3, string> = {
   1: 'Value / Turboprop Option',
   2: 'Recommended Light Jet',
@@ -49,12 +46,6 @@ export default function App() {
   const [viewMode, setViewMode] = useState<'workbench' | 'preview' | 'registry'>(
     'workbench'
   )
-  const [isRegistryUnlocked, setIsRegistryUnlocked] = useState<boolean>(() => {
-    return sessionStorage.getItem('fqd_registry_unlocked') === 'true'
-  })
-  const [pinInput, setPinInput] = useState('')
-  const [pinError, setPinError] = useState(false)
-
   const [registryMeta, setRegistryMeta] = useState<RegistryMetadata>(() =>
     getActiveRegistryMeta()
   )
@@ -111,26 +102,6 @@ export default function App() {
 
   const populatedCount = slots.filter(Boolean).length
   const quickSampleButtons = sampleFleet.slice(0, 8)
-
-  const handleUnlockRegistry = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (pinInput.trim() === REGISTRY_ADMIN_PIN) {
-      setIsRegistryUnlocked(true)
-      setPinInput('')
-      setPinError(false)
-      sessionStorage.setItem('fqd_registry_unlocked', 'true')
-    } else {
-      setPinError(true)
-    }
-  }
-
-  const handleLockRegistry = () => {
-    setIsRegistryUnlocked(false)
-    setPinInput('')
-    setPinError(false)
-    sessionStorage.removeItem('fqd_registry_unlocked')
-    setViewMode('workbench')
-  }
 
   const syncRouteTaxDefaults = (nextRoute: string) => {
     setSegmentCount(countSegmentsFromRoute(nextRoute))
@@ -345,17 +316,17 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#09090B] print:bg-white text-zinc-100 print:text-zinc-950">
-      {/* Aerospace Command Bar */}
+      {/* Header Bar */}
       <header className="print:hidden bg-[#09090B]/95 border-b border-[#26262B] sticky top-0 z-20 backdrop-blur-md">
         <div className="max-w-6xl mx-auto px-6 py-4 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
           {/* Title + Compact Search Trigger Directly Underneath */}
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             <div className="flex flex-wrap items-baseline gap-3">
-              <h1 className="font-display text-xl sm:text-2xl font-semibold tracking-[-0.02em] text-white">
+              <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-white">
                 Charter Quote Desk
               </h1>
-              <span className="hidden md:inline-block text-[11px] uppercase tracking-[0.16em] text-zinc-500">
-                Part 135 · Part 91 · 2026 IRS · 14 CFR § 295.24
+              <span className="hidden md:inline-block text-xs text-zinc-500">
+                Part 135 &amp; Part 91 · 2026 IRS · 14 CFR § 295.24
               </span>
             </div>
 
@@ -372,7 +343,7 @@ export default function App() {
             </div>
           </div>
 
-          {/* Clean View Switcher */}
+          {/* Navigation Switcher */}
           <div className="inline-flex bg-[#111114] p-1 border border-[#26262B] self-start">
             <button
               type="button"
@@ -398,10 +369,7 @@ export default function App() {
             </button>
             <button
               type="button"
-              onClick={() => {
-                setPinError(false)
-                setViewMode('registry')
-              }}
+              onClick={() => setViewMode('registry')}
               className={`aero-btn px-3.5 py-1.5 text-xs font-medium ${
                 viewMode === 'registry'
                   ? 'bg-zinc-100 text-zinc-950 font-semibold'
@@ -432,138 +400,67 @@ export default function App() {
             onLoadDemoProposal={handleLoadDemoProposal}
           />
         ) : viewMode === 'registry' ? (
-          !isRegistryUnlocked ? (
-            <div className="view-transition max-w-md mx-auto mt-10 bg-[#111114] border border-[#26262B] p-6 space-y-5">
+          <div className="view-transition space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div>
-                <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-zinc-400">
-                  Restricted Admin Tab
+                <p className="text-xs font-medium text-zinc-400">
+                  Fleet Database
                 </p>
-                <h2 className="font-display mt-1 text-xl font-semibold tracking-[-0.02em] text-white">
-                  Enter Registry PIN
+                <h2 className="mt-0.5 text-xl font-semibold tracking-tight text-white">
+                  FAA Part 135 Registry
                 </h2>
-                <p className="mt-1.5 text-xs text-zinc-400 leading-relaxed">
-                  Unlock weekly FAA Part 135 spreadsheet uploads and database reset controls.
-                </p>
               </div>
-
-              <form onSubmit={handleUnlockRegistry} className="space-y-4">
-                <div>
-                  <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-400">
-                    Admin PIN
-                  </label>
-                  <input
-                    type="password"
-                    inputMode="numeric"
-                    autoFocus
-                    maxLength={8}
-                    value={pinInput}
-                    onChange={(e) => {
-                      setPinInput(e.target.value)
-                      if (pinError) setPinError(false)
-                    }}
-                    placeholder="••••"
-                    className="mt-1 w-full bg-[#09090B] border border-[#2E2E34] px-3.5 py-2.5 text-base tracking-[0.35em] text-white placeholder-zinc-600 focus:border-zinc-400 focus:outline-none"
-                  />
-                  {pinError && (
-                    <p className="mt-1.5 text-xs text-red-400">
-                      Incorrect PIN. Try again.
-                    </p>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-2.5">
-                  <button
-                    type="submit"
-                    className="aero-btn flex-1 py-2 px-4 bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-semibold"
-                  >
-                    Unlock Registry →
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPinInput('')
-                      setPinError(false)
-                      setViewMode('workbench')
-                    }}
-                    className="aero-btn py-2 px-4 bg-[#18181C] hover:bg-[#222228] text-zinc-300 border border-[#2E2E34] text-xs font-medium"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </form>
+              <button
+                type="button"
+                onClick={() => setViewMode('workbench')}
+                className="aero-btn px-4 py-2 bg-[#18181C] hover:bg-[#222228] text-zinc-200 border border-[#2E2E34] text-xs font-medium self-start sm:self-auto"
+              >
+                ← Back to Workbench
+              </button>
             </div>
-          ) : (
-            <div className="view-transition space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <div>
-                  <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-zinc-400">
-                    Internal Database Maintenance
-                  </p>
-                  <h2 className="font-display mt-1 text-xl font-semibold tracking-[-0.02em] text-white">
-                    Weekly FAA Part 135 Fleet Sync
-                  </h2>
-                </div>
-                <div className="flex items-center gap-2 self-start sm:self-auto">
-                  <button
-                    type="button"
-                    onClick={handleLockRegistry}
-                    className="aero-btn px-3.5 py-2 bg-[#18181C] hover:bg-[#222228] text-zinc-300 border border-[#2E2E34] text-xs font-medium"
-                  >
-                    Lock Tab
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('workbench')}
-                    className="aero-btn px-4 py-2 bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-semibold"
-                  >
-                    ← Back to Workbench
-                  </button>
-                </div>
+
+            <FaaRegistryBar
+              meta={registryMeta}
+              onRegistryUpdated={setRegistryMeta}
+            />
+
+            <div className="bg-[#111114] border border-[#26262B] p-6 grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+              <div>
+                <span className="block text-zinc-400">
+                  Verified Part 135 Aircraft
+                </span>
+                <span className="mt-1 block text-lg font-semibold text-white">
+                  {registryMeta.totalAircraftCount.toLocaleString()}
+                </span>
               </div>
-
-              <FaaRegistryBar
-                meta={registryMeta}
-                onRegistryUpdated={setRegistryMeta}
-              />
-
-              <div className="bg-[#111114] border border-[#26262B] p-6 grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-                <div>
-                  <span className="block uppercase tracking-[0.12em] text-zinc-500 text-[11px]">
-                    Verified Part 135 Tails
-                  </span>
-                  <span className="mt-1 block text-lg font-semibold text-white tabular-nums">
-                    {registryMeta.totalAircraftCount.toLocaleString()}
-                  </span>
-                </div>
-                <div>
-                  <span className="block uppercase tracking-[0.12em] text-zinc-500 text-[11px]">
-                    Active Air Carriers
-                  </span>
-                  <span className="mt-1 block text-lg font-semibold text-white tabular-nums">
-                    {registryMeta.totalOperatorCount.toLocaleString()}
-                  </span>
-                </div>
-                <div>
-                  <span className="block uppercase tracking-[0.12em] text-zinc-500 text-[11px]">
-                    Active Registry Source
-                  </span>
-                  <span className="mt-1 block text-sm font-medium text-emerald-400">
-                    {registryMeta.sourceLabel}
-                  </span>
-                </div>
+              <div>
+                <span className="block text-zinc-400">
+                  Active Air Carriers
+                </span>
+                <span className="mt-1 block text-lg font-semibold text-white">
+                  {registryMeta.totalOperatorCount.toLocaleString()}
+                </span>
+              </div>
+              <div>
+                <span className="block text-zinc-400">
+                  Database Source
+                </span>
+                <span className="mt-1 block text-sm font-medium text-emerald-400">
+                  {registryMeta.sourceLabel}
+                </span>
               </div>
             </div>
-          )
+          </div>
         ) : (
           <div className="view-transition space-y-6">
-            {/* 01 · Operator Quote Intake */}
+            {/* Operator Quote Intake */}
             <section className="bg-[#111114] border border-[#26262B] p-6 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
                 <div>
-                  <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-zinc-400">
-                    01 · Operator Intake
+                  <p className="text-xs font-medium text-zinc-400">
+                    Operator Intake
                   </p>
-                  <h2 className="font-display mt-1 text-xl font-semibold tracking-[-0.02em] text-white">
+                  <h2 className="mt-0.5 text-lg font-semibold tracking-tight text-white">
                     Quote Email Extraction
                   </h2>
                 </div>
@@ -605,29 +502,29 @@ export default function App() {
               </div>
             </section>
 
-            {/* Middle Grid: 02 Flight Parameters & 03 Ledger */}
+            {/* Middle Grid: Flight Parameters & Pricing Ledger */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {/* Left Card: Aircraft, Regulatory Mode & Tax Inputs */}
               <div className="bg-[#111114] border border-[#26262B] p-6 space-y-4">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-zinc-400">
-                      02 · Flight &amp; Authority
+                    <p className="text-xs font-medium text-zinc-400">
+                      Flight &amp; Authority
                     </p>
-                    <h2 className="font-display mt-1 text-xl font-semibold tracking-[-0.02em] text-white">
+                    <h2 className="mt-0.5 text-lg font-semibold tracking-tight text-white">
                       Aircraft &amp; Tax Parameters
                     </h2>
                   </div>
                   {activeEditingSlot && (
-                    <span className="text-[10px] font-semibold uppercase tracking-[0.14em] px-2.5 py-1 bg-amber-500/10 text-amber-300 border border-amber-500/30">
-                      Editing 0{activeEditingSlot}
+                    <span className="text-xs font-medium px-2.5 py-1 bg-amber-500/10 text-amber-300 border border-amber-500/30">
+                      Editing Option 0{activeEditingSlot}
                     </span>
                   )}
                 </div>
 
                 {/* Part 135 vs Part 91 Operating Rules Selector */}
                 <div>
-                  <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-400 mb-1.5">
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
                     Operating Authority
                   </label>
                   <div className="grid grid-cols-2 gap-1 bg-[#09090B] p-1 border border-[#26262B]">
@@ -658,19 +555,19 @@ export default function App() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-400">
+                    <label className="block text-xs font-medium text-zinc-400">
                       Tail Number
                     </label>
                     <input
                       type="text"
                       value={tailInput}
                       onChange={(e) => setTailInput(e.target.value)}
-                      className="mt-1 w-full bg-[#09090B] border border-[#2E2E34] px-3 py-2 text-sm font-semibold uppercase tracking-wider text-white focus:border-zinc-400 focus:outline-none"
+                      className="mt-1 w-full bg-[#09090B] border border-[#2E2E34] px-3 py-2 text-sm font-semibold uppercase text-white focus:border-zinc-400 focus:outline-none"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-400">
+                    <label className="block text-xs font-medium text-zinc-400">
                       Aircraft Model
                     </label>
                     <input
@@ -692,7 +589,7 @@ export default function App() {
                         setTailInput(plane.tailNumber)
                         setAircraftType(plane.aircraftType)
                       }}
-                      className={`aero-btn text-[11px] font-medium px-2.5 py-1 border ${
+                      className={`aero-btn text-xs font-medium px-2.5 py-1 border ${
                         plane.operatingPart === 'part_91'
                           ? 'bg-[#18181C] hover:bg-[#222228] text-zinc-200 border-[#3F3F46]'
                           : 'bg-[#09090B] hover:bg-[#18181C] text-zinc-400 hover:text-zinc-200 border-[#26262B]'
@@ -706,7 +603,7 @@ export default function App() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-400">
+                    <label className="block text-xs font-medium text-zinc-400">
                       Routing
                     </label>
                     <input
@@ -717,12 +614,12 @@ export default function App() {
                         syncRouteTaxDefaults(e.target.value)
                       }}
                       placeholder="KFXE -> KTEB"
-                      className="mt-1 w-full bg-[#09090B] border border-[#2E2E34] px-3 py-2 text-sm font-medium uppercase tracking-wide text-white focus:border-zinc-400 focus:outline-none"
+                      className="mt-1 w-full bg-[#09090B] border border-[#2E2E34] px-3 py-2 text-sm font-medium uppercase text-white focus:border-zinc-400 focus:outline-none"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-400">
+                    <label className="block text-xs font-medium text-zinc-400">
                       {operatingPart === 'part_91'
                         ? 'Direct Trip / Lease Cost'
                         : 'Operator Quote (USD)'}
@@ -731,7 +628,7 @@ export default function App() {
                       type="number"
                       value={operatorQuoteUsd}
                       onChange={(e) => setOperatorQuoteUsd(Number(e.target.value))}
-                      className="mt-1 w-full bg-[#09090B] border border-[#2E2E34] px-3 py-2 text-sm tabular-nums text-white focus:border-zinc-400 focus:outline-none"
+                      className="mt-1 w-full bg-[#09090B] border border-[#2E2E34] px-3 py-2 text-sm text-white focus:border-zinc-400 focus:outline-none"
                     />
                   </div>
                 </div>
@@ -750,7 +647,7 @@ export default function App() {
 
                 <div className="grid grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-400">
+                    <label className="block text-xs font-medium text-zinc-400">
                       {operatingPart === 'part_91' ? 'Mgmt Fee %' : 'Markup %'}
                     </label>
                     <input
@@ -761,12 +658,12 @@ export default function App() {
                       onChange={(e) =>
                         setBrokerMarkupPercent(Number(e.target.value))
                       }
-                      className="mt-1 w-full bg-[#09090B] border border-[#2E2E34] px-3 py-2 text-sm tabular-nums text-white focus:border-zinc-400 focus:outline-none"
+                      className="mt-1 w-full bg-[#09090B] border border-[#2E2E34] px-3 py-2 text-sm text-white focus:border-zinc-400 focus:outline-none"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-400">
+                    <label className="block text-xs font-medium text-zinc-400">
                       Passengers
                     </label>
                     <input
@@ -775,12 +672,12 @@ export default function App() {
                       max="19"
                       value={passengerCount}
                       onChange={(e) => setPassengerCount(Number(e.target.value))}
-                      className="mt-1 w-full bg-[#09090B] border border-[#2E2E34] px-3 py-2 text-sm tabular-nums text-white focus:border-zinc-400 focus:outline-none"
+                      className="mt-1 w-full bg-[#09090B] border border-[#2E2E34] px-3 py-2 text-sm text-white focus:border-zinc-400 focus:outline-none"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-400">
+                    <label className="block text-xs font-medium text-zinc-400">
                       Segments
                     </label>
                     <input
@@ -789,7 +686,7 @@ export default function App() {
                       max="10"
                       value={segmentCount}
                       onChange={(e) => setSegmentCount(Number(e.target.value))}
-                      className="mt-1 w-full bg-[#09090B] border border-[#2E2E34] px-3 py-2 text-sm tabular-nums text-white focus:border-zinc-400 focus:outline-none"
+                      className="mt-1 w-full bg-[#09090B] border border-[#2E2E34] px-3 py-2 text-sm text-white focus:border-zinc-400 focus:outline-none"
                     />
                   </div>
                 </div>
@@ -797,7 +694,7 @@ export default function App() {
                 {operatingPart === 'part_135' ? (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-400">
+                      <label className="block text-xs font-medium text-zinc-400">
                         2026 IRS Tax Regime
                       </label>
                       <select
@@ -830,7 +727,7 @@ export default function App() {
                       </div>
                     ) : (
                       <div>
-                        <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-400">
+                        <label className="block text-xs font-medium text-zinc-400">
                           US Intl Events (Arr + Dep)
                         </label>
                         <input
@@ -841,7 +738,7 @@ export default function App() {
                           onChange={(e) =>
                             setIntlDeparturesArrivals(Number(e.target.value))
                           }
-                          className="mt-1 w-full bg-[#09090B] border border-[#2E2E34] px-3 py-2 text-sm tabular-nums text-white focus:border-zinc-400 focus:outline-none"
+                          className="mt-1 w-full bg-[#09090B] border border-[#2E2E34] px-3 py-2 text-sm text-white focus:border-zinc-400 focus:outline-none"
                         />
                       </div>
                     )}
@@ -862,7 +759,7 @@ export default function App() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-400">
+                    <label className="block text-xs font-medium text-zinc-400">
                       Brokerage / Desk Name
                     </label>
                     <input
@@ -874,7 +771,7 @@ export default function App() {
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-400">
+                    <label className="block text-xs font-medium text-zinc-400">
                       14 CFR § 295.24 Capacity
                     </label>
                     <select
@@ -921,7 +818,7 @@ export default function App() {
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-400">
+                    <label className="block text-xs font-medium text-zinc-400">
                       Broker Insurance Limit
                     </label>
                     <input
@@ -935,22 +832,22 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Right Card: 03 Audit, Pricing Ledger & Regulatory Output */}
+              {/* Right Card: Pricing Ledger & Regulatory Output */}
               <div className="bg-[#111114] border border-[#26262B] p-6 flex flex-col justify-between space-y-5">
                 <div className="space-y-4">
                   <div>
-                    <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-zinc-400">
-                      03 · Audit &amp; Compliance
+                    <p className="text-xs font-medium text-zinc-400">
+                      Audit &amp; Compliance
                     </p>
-                    <h2 className="font-display mt-1 text-xl font-semibold tracking-[-0.02em] text-white">
+                    <h2 className="mt-0.5 text-lg font-semibold tracking-tight text-white">
                       Pricing Ledger &amp; Disclosures
                     </h2>
                   </div>
 
                   {/* Save to Option 01 / 02 / 03 Action Bar */}
                   <div className="bg-[#09090B] border border-[#26262B] p-3.5 space-y-2.5">
-                    <span className="block text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-400">
-                      Assign to proposal comparison slot:
+                    <span className="block text-xs font-medium text-zinc-400">
+                      Assign to proposal comparison slot
                     </span>
                     <div className="grid grid-cols-3 gap-2">
                       {([1, 2, 3] as const).map((slotNum) => {
@@ -967,7 +864,7 @@ export default function App() {
                             }`}
                           >
                             {isOccupied
-                              ? `Update 0${slotNum}`
+                              ? `Update Option 0${slotNum}`
                               : `Save Option 0${slotNum}`}
                           </button>
                         )
@@ -976,7 +873,7 @@ export default function App() {
                   </div>
 
                   {/* 2026 IRS Tax Summary Card */}
-                  <div className="bg-[#09090B] border border-[#26262B] p-4 space-y-2 text-xs tabular-nums">
+                  <div className="bg-[#09090B] border border-[#26262B] p-4 space-y-2 text-xs">
                     <div className="flex justify-between text-zinc-400">
                       <span>
                         {operatingPart === 'part_91'
@@ -1054,7 +951,7 @@ export default function App() {
                         <span className="font-semibold text-white">
                           14 CFR Part 91 — Non-Commercial Flight
                         </span>
-                        <span className="text-[11px] text-zinc-400">
+                        <span className="text-xs text-zinc-400">
                           Owner / Dry Lease
                         </span>
                       </div>
@@ -1078,7 +975,7 @@ export default function App() {
                         <span className="font-semibold text-emerald-400">
                           Verified Part 135 OpSpecs D085
                         </span>
-                        <span className="text-[11px] font-medium text-emerald-300">
+                        <span className="text-xs font-medium text-emerald-300">
                           {complianceResult.aircraft.safetyRating}
                         </span>
                       </div>
@@ -1121,7 +1018,7 @@ export default function App() {
                   {/* Clean Structured Regulatory Disclosure */}
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-400">
+                      <span className="text-xs font-medium text-zinc-400">
                         {operatingPart === 'part_91'
                           ? '14 CFR Part 91 Operational Control Notice'
                           : '14 CFR § 295.24 Mandatory Disclosure'}
@@ -1140,7 +1037,7 @@ export default function App() {
                           key={idx}
                           className={
                             idx === 0
-                              ? 'font-semibold uppercase tracking-wider text-zinc-100 text-[11px]'
+                              ? 'font-semibold text-zinc-100 text-xs'
                               : ''
                           }
                         >
