@@ -57,7 +57,7 @@ export default function ClientProposalSheet({
   const [validityHours, setValidityHours] = useState(48)
   const [quoteRef] = useState(() => {
     const stamp = new Date().toISOString().slice(2, 10).replace(/-/g, '')
-    return `Q-${stamp}-01`
+    return `ST-${stamp}-01`
   })
 
   const populatedSlots = slots.filter(
@@ -93,20 +93,20 @@ export default function ClientProposalSheet({
   return (
     <div className="view-transition space-y-5">
       {/* Screen-Only Action Toolbar */}
-      <div className="print:hidden bg-[#FAF8F5] rounded-2xl border border-[#DDD6CC] p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div className="print:hidden bg-[#111114] border border-[#26262B] p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
             onClick={onBackToEditor}
-            className="ui-btn text-xs font-medium px-4 py-2 rounded-full bg-white hover:bg-[#EFECE6] text-[#1C1917] border border-[#D6CEC2]"
+            className="aero-btn text-xs font-medium px-3.5 py-2 bg-[#18181C] hover:bg-[#222228] text-zinc-200 border border-[#2E2E34]"
           >
             ← Back to Workbench
           </button>
           <div>
-            <p className="text-sm font-semibold text-[#1C1917]">
-              Client Proposal Preview
+            <p className="text-sm font-semibold text-white">
+              Client Proposal Dossier
             </p>
-            <p className="text-xs text-[#78716C]">
+            <p className="text-xs text-zinc-400">
               Internal broker markups are hidden. Ready for PDF print export.
             </p>
           </div>
@@ -114,24 +114,24 @@ export default function ClientProposalSheet({
 
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-1.5 text-xs">
-            <label className="font-medium text-[#57534E]">Contact:</label>
+            <label className="font-medium text-zinc-400">Contact:</label>
             <input
               type="text"
               value={brokerContact}
               onChange={(e) => onBrokerContactChange(e.target.value)}
-              className="rounded-lg border border-[#D6CEC2] bg-white px-3 py-1.5 text-xs w-64 focus:border-[#1C1917] focus:outline-none"
+              className="bg-[#09090B] border border-[#2E2E34] px-3 py-1.5 text-xs text-white w-64 focus:border-zinc-400 focus:outline-none"
             />
           </div>
 
           <div className="flex items-center gap-1.5 text-xs">
-            <label className="font-medium text-[#57534E]">Valid (hrs):</label>
+            <label className="font-medium text-zinc-400">Valid (hrs):</label>
             <input
               type="number"
               min="12"
               max="168"
               value={validityHours}
               onChange={(e) => setValidityHours(Number(e.target.value))}
-              className="rounded-lg border border-[#D6CEC2] bg-white px-2.5 py-1.5 text-xs w-16 focus:border-[#1C1917] focus:outline-none"
+              className="bg-[#09090B] border border-[#2E2E34] px-2.5 py-1.5 text-xs text-white w-16 tabular-nums focus:border-zinc-400 focus:outline-none"
             />
           </div>
 
@@ -139,17 +139,17 @@ export default function ClientProposalSheet({
             type="button"
             disabled={populatedSlots.length === 0}
             onClick={() => window.print()}
-            className="ui-btn text-xs font-medium px-5 py-2 rounded-full bg-[#1C1917] hover:bg-[#292524] disabled:bg-[#D6CEC2] text-[#FAF8F5]"
+            className="aero-btn text-xs font-semibold px-4 py-2 bg-zinc-100 hover:bg-white disabled:bg-zinc-800 disabled:text-zinc-600 text-zinc-950"
           >
-            Print / Save as PDF
+            Print / Save as PDF →
           </button>
         </div>
       </div>
 
       {/* Screen-Only Compliance Warning */}
       {unverifiedPart135Options.length > 0 && (
-        <div className="print:hidden rounded-2xl bg-red-50 border border-red-200 p-4 text-xs text-red-900">
-          <span className="font-semibold block text-red-800">
+        <div className="print:hidden bg-red-950/40 border border-red-800/60 p-4 text-xs text-red-200">
+          <span className="font-semibold uppercase tracking-wider block text-red-400">
             Compliance Alert — Unverified or Part 91 Tail in Commercial Mode
           </span>
           <p className="mt-1">
@@ -164,67 +164,61 @@ export default function ClientProposalSheet({
 
       {/* Printable Proposal Document */}
       {populatedSlots.length === 0 ? (
-        <div className="bg-[#FAF8F5] rounded-2xl border border-[#DDD6CC] p-12 text-center space-y-3">
-          <p className="font-display text-xl font-semibold text-[#1C1917]">
-            No Aircraft Options Saved Yet
+        <div className="bg-[#111114] border border-[#26262B] p-12 text-center space-y-3">
+          <p className="font-display text-xl font-semibold text-white">
+            No Aircraft Options Queued
           </p>
-          <p className="text-xs text-[#78716C] max-w-md mx-auto">
-            Return to the workbench to save up to three aircraft quotes, or load the sample fleet to preview the PDF layout.
+          <p className="text-xs text-zinc-400 max-w-md mx-auto">
+            Return to the workbench to save up to three aircraft quotes, or load the sample fleet to preview the PDF dossier.
           </p>
           <div className="pt-2 flex justify-center gap-3">
             <button
               type="button"
               onClick={onBackToEditor}
-              className="ui-btn text-xs font-medium px-4 py-2 rounded-full bg-[#1C1917] text-[#FAF8F5]"
+              className="aero-btn text-xs font-semibold px-4 py-2 bg-zinc-100 text-zinc-950"
             >
               Return to Workbench
             </button>
             <button
               type="button"
               onClick={onLoadDemoProposal}
-              className="ui-btn text-xs font-medium px-4 py-2 rounded-full bg-white hover:bg-[#EFECE6] text-[#1C1917] border border-[#D6CEC2]"
+              className="aero-btn text-xs font-medium px-4 py-2 bg-[#18181C] hover:bg-[#222228] text-zinc-200 border border-[#2E2E34]"
             >
               Load Sample Fleet
             </button>
           </div>
         </div>
       ) : (
-        <article className="bg-white rounded-2xl border border-[#DDD6CC] print:border-0 print:rounded-none overflow-hidden">
-          {/* Editorial Espresso & Cream Masthead */}
-          <div className="bg-[#1C1917] text-[#FAF8F5] px-8 py-8 print:px-6 print:py-6">
-            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-5">
+        <article className="bg-white text-zinc-950 border border-[#26262B] print:border-0 overflow-hidden">
+          {/* Matte Carbon Aerospace Masthead */}
+          <div className="bg-[#09090B] text-white px-8 py-7 print:px-6 print:py-5 border-b border-zinc-800">
+            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
               <div>
-                <span className="inline-block text-[10px] font-semibold italic uppercase tracking-[0.22em] px-3.5 py-1 rounded-full bg-[#FAF8F5] text-[#1C1917]">
-                  Private Aviation Proposal
-                </span>
-                <h2 className="font-display mt-3 text-3xl sm:text-4xl font-semibold tracking-tight text-white">
+                <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-zinc-400">
+                  Private Aviation Flight Proposal · {quoteRef}
+                </p>
+                <h2 className="font-display mt-1.5 text-3xl font-semibold tracking-[-0.02em] text-white">
                   {brokerName || 'Executive Air Charter'}
                 </h2>
-                <p className="mt-2 text-[11px] uppercase tracking-[0.2em] text-[#D6CEC2]">
-                  {brokerContact}
-                </p>
+                <p className="mt-1 text-xs text-zinc-400">{brokerContact}</p>
               </div>
 
-              <div className="sm:text-right text-xs space-y-1 text-[#D6CEC2] tabular-nums">
+              <div className="sm:text-right text-xs space-y-1 text-zinc-300 tabular-nums">
                 <p>
-                  <span className="text-[#A8A29E]">Reference:</span>{' '}
-                  <span className="font-mono text-white">{quoteRef}</span>
-                </p>
-                <p>
-                  <span className="text-[#A8A29E]">Issued:</span>{' '}
+                  <span className="text-zinc-500">Issued:</span>{' '}
                   <span className="text-white">{issueDate}</span>
                 </p>
                 <p>
-                  <span className="text-[#A8A29E]">Valid For:</span>{' '}
+                  <span className="text-zinc-500">Quote Validity:</span>{' '}
                   <span className="text-white">{validityHours} Hours</span>
                 </p>
               </div>
             </div>
 
-            {/* Client & Itinerary Summary Bar */}
-            <div className="mt-6 pt-5 border-t border-white/15 grid grid-cols-1 sm:grid-cols-3 print:grid-cols-3 gap-4 text-xs">
+            {/* Client & Itinerary Summary Grid */}
+            <div className="mt-6 pt-4 border-t border-zinc-800 grid grid-cols-1 sm:grid-cols-3 print:grid-cols-3 gap-4 text-xs">
               <div>
-                <span className="block text-[10px] uppercase tracking-[0.18em] text-[#A8A29E]">
+                <span className="block text-[10px] uppercase tracking-[0.16em] text-zinc-500">
                   Prepared For
                 </span>
                 <span className="font-medium text-sm text-white mt-0.5 block">
@@ -232,7 +226,7 @@ export default function ClientProposalSheet({
                 </span>
               </div>
               <div>
-                <span className="block text-[10px] uppercase tracking-[0.18em] text-[#A8A29E]">
+                <span className="block text-[10px] uppercase tracking-[0.16em] text-zinc-500">
                   Target Departure
                 </span>
                 <span className="font-medium text-sm text-white mt-0.5 block">
@@ -240,19 +234,19 @@ export default function ClientProposalSheet({
                 </span>
               </div>
               <div>
-                <span className="block text-[10px] uppercase tracking-[0.18em] text-[#A8A29E]">
-                  Itinerary ✦ Pax
+                <span className="block text-[10px] uppercase tracking-[0.16em] text-zinc-500">
+                  Routing & Load
                 </span>
-                <span className="font-mono font-medium text-sm text-[#E5D3B3] mt-0.5 block">
-                  {populatedSlots[0]?.routeInput || 'Custom Routing'} (
-                  {populatedSlots[0]?.passengerCount || 1} Pax)
+                <span className="font-semibold text-sm text-white mt-0.5 block tabular-nums">
+                  {populatedSlots[0]?.routeInput || 'Custom Routing'} ·{' '}
+                  {populatedSlots[0]?.passengerCount || 1} Pax
                 </span>
               </div>
             </div>
           </div>
 
           {/* Main Body: Side-by-Side Aircraft Option Cards */}
-          <div className="p-8 print:p-5 space-y-6 bg-[#FAF8F5] print:bg-white">
+          <div className="p-8 print:p-5 space-y-6 bg-white">
             <div className={`grid ${gridColsClass} gap-4`}>
               {populatedSlots.map((option) => {
                 const fleetRecord = findPart135Aircraft(option.tailNumber)
@@ -264,59 +258,59 @@ export default function ClientProposalSheet({
                 return (
                   <div
                     key={option.slotNumber}
-                    className={`rounded-2xl border p-5 flex flex-col justify-between space-y-4 ${
+                    className={`border p-5 flex flex-col justify-between space-y-4 ${
                       isRecommended
-                        ? 'border-[#1C1917] bg-white'
-                        : 'border-[#DDD6CC] bg-white'
+                        ? 'border-zinc-950 bg-white'
+                        : 'border-zinc-300 bg-white'
                     }`}
                   >
                     <div className="space-y-3">
                       {/* Option Header */}
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[10px] font-semibold uppercase tracking-[0.18em] px-2.5 py-0.5 rounded-full bg-[#F3EFEA] text-[#57534E] border border-[#DDD6CC]">
-                          Option 0{option.slotNumber} ·{' '}
+                        <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+                          0{option.slotNumber} ·{' '}
                           {isPart91 ? 'Part 91' : 'Part 135'}
                         </span>
                         {isRecommended && (
-                          <span className="text-[10px] font-semibold uppercase tracking-[0.14em] px-2.5 py-0.5 rounded-full bg-[#1C1917] text-[#FAF8F5]">
-                            ✦ Preferred
+                          <span className="text-[10px] font-semibold uppercase tracking-[0.14em] px-2 py-0.5 bg-zinc-950 text-white">
+                            Primary
                           </span>
                         )}
                       </div>
 
                       <div>
-                        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#8A6A4B]">
+                        <p className="text-xs font-medium text-zinc-500">
                           {option.tierLabel}
                         </p>
-                        <h3 className="font-display text-lg font-semibold text-[#1C1917] leading-snug mt-0.5">
+                        <h3 className="font-display text-lg font-semibold tracking-[-0.01em] text-zinc-950 leading-snug mt-0.5">
                           {option.aircraftType || 'Executive Aircraft'}
                         </h3>
-                        <p className="text-xs font-mono text-[#78716C] mt-0.5">
+                        <p className="text-xs font-medium text-zinc-600 mt-0.5">
                           {option.tailNumber || 'TBD'}
                           {fleetRecord ? ` · ${fleetRecord.cabinClass}` : ''}
                         </p>
                       </div>
 
                       {/* Cabin & Route Specs */}
-                      <div className="border-t border-b border-[#E5DFD5] py-2.5 space-y-1.5 text-xs">
+                      <div className="border-t border-b border-zinc-200 py-2.5 space-y-1.5 text-xs tabular-nums">
                         <div className="flex justify-between">
-                          <span className="text-[#78716C]">Routing</span>
-                          <span className="font-mono font-medium text-[#1C1917]">
+                          <span className="text-zinc-500">Routing</span>
+                          <span className="font-semibold text-zinc-950">
                             {option.routeInput || 'TBD'}
                           </span>
                         </div>
                         <div className="flex justify-between">
-                          <span className="text-[#78716C]">Passengers</span>
-                          <span className="font-medium text-[#1C1917]">
+                          <span className="text-zinc-500">Passengers</span>
+                          <span className="font-medium text-zinc-900">
                             {option.passengerCount} Quoted
                             {fleetRecord ? ` (${fleetRecord.maxPassengers} Max)` : ''}
                           </span>
                         </div>
                         <div className="flex justify-between">
-                          <span className="text-[#78716C]">Authority</span>
+                          <span className="text-zinc-500">Operating Rules</span>
                           <span
                             className={`font-medium ${
-                              isPart91 ? 'text-[#57534E]' : 'text-emerald-800'
+                              isPart91 ? 'text-zinc-700' : 'text-emerald-800'
                             }`}
                           >
                             {isPart91
@@ -327,34 +321,34 @@ export default function ClientProposalSheet({
                       </div>
 
                       {/* Operational Control Block */}
-                      <div className="rounded-xl bg-[#FAF8F5] border border-[#E5DFD5] p-3 text-[11px] leading-snug">
-                        <span className="block font-semibold uppercase tracking-[0.14em] text-[#78716C] text-[10px]">
+                      <div className="bg-zinc-50 border border-zinc-200 p-3 text-[11px] leading-snug">
+                        <span className="block font-semibold uppercase tracking-[0.12em] text-zinc-500 text-[10px]">
                           {isPart91
                             ? 'Operational Control (14 CFR Part 91)'
                             : 'Direct Air Carrier (Operational Control)'}
                         </span>
                         {isPart91 ? (
                           <>
-                            <p className="font-medium text-[#1C1917] mt-0.5">
+                            <p className="font-semibold text-zinc-950 mt-0.5">
                               {fleetRecord?.carrierLegalName ||
                                 'Aircraft Owner / Dry Lessee'}
                             </p>
-                            <p className="text-[#57534E] mt-0.5">
+                            <p className="text-zinc-600 mt-0.5">
                               Non-Commercial Owner / Dry-Lease Operation
                             </p>
                           </>
                         ) : fleetRecord &&
                           fleetRecord.operatingPart === 'part_135' ? (
                           <>
-                            <p className="font-medium text-[#1C1917] mt-0.5">
+                            <p className="font-semibold text-zinc-950 mt-0.5">
                               {fleetRecord.carrierLegalName}
                             </p>
-                            <p className="text-[#57534E] mt-0.5">
+                            <p className="text-zinc-600 mt-0.5">
                               FAA Part 135 Cert #{fleetRecord.certificateDesignator}
                             </p>
                           </>
                         ) : (
-                          <p className="font-medium text-red-800 mt-0.5">
+                          <p className="font-semibold text-red-700 mt-0.5">
                             Pending Part 135 Certificate Verification ({option.tailNumber})
                           </p>
                         )}
@@ -362,30 +356,30 @@ export default function ClientProposalSheet({
                     </div>
 
                     {/* Client Financial Summary */}
-                    <div className="rounded-xl bg-[#1C1917] text-[#FAF8F5] p-3.5 space-y-1.5 text-xs tabular-nums">
-                      <div className="flex justify-between text-[#D6CEC2]">
+                    <div className="bg-[#09090B] text-white p-3.5 space-y-1.5 text-xs tabular-nums">
+                      <div className="flex justify-between text-zinc-400">
                         <span>
                           {isPart91
                             ? 'Trip / Dry-Lease Subtotal'
                             : 'Charter & Flight Mgmt'}
                         </span>
-                        <span className="font-mono">
+                        <span className="text-zinc-200">
                           {formatUsd(option.taxBreakdown.taxableCharterSubtotalUsd)}
                         </span>
                       </div>
-                      <div className="flex justify-between text-[#D6CEC2]">
+                      <div className="flex justify-between text-zinc-400">
                         <span>
                           {isPart91
-                            ? 'Commercial FET (Part 91 Exempt)'
+                            ? 'Commercial FET (Exempt)'
                             : '2026 Federal Excise Taxes'}
                         </span>
-                        <span className="font-mono">
+                        <span className="text-zinc-200">
                           {formatUsd(option.taxBreakdown.totalIrsTaxesUsd)}
                         </span>
                       </div>
-                      <div className="flex justify-between text-sm font-semibold text-white border-t border-white/15 pt-2">
+                      <div className="flex justify-between text-sm font-semibold text-white border-t border-zinc-800 pt-2">
                         <span>All-In Total</span>
-                        <span className="font-mono text-[#E5D3B3]">
+                        <span>
                           {formatUsd(option.taxBreakdown.clientGrandTotalUsd)}
                         </span>
                       </div>
@@ -396,31 +390,31 @@ export default function ClientProposalSheet({
             </div>
 
             {/* Consolidated Regulatory Disclosures */}
-            <section className="rounded-xl bg-white border border-[#DDD6CC] p-4 print:p-3.5 space-y-2 text-[11px] leading-relaxed text-[#44403C]">
+            <section className="bg-zinc-50 border border-zinc-200 p-4 print:p-3.5 space-y-2 text-[11px] leading-relaxed text-zinc-700">
               {hasPart135Options && (
                 <>
-                  <h4 className="font-semibold uppercase tracking-[0.16em] text-[#1C1917] text-xs">
+                  <h4 className="font-semibold uppercase tracking-[0.14em] text-zinc-950 text-xs">
                     Mandatory Air Charter Broker Disclosures (14 CFR § 295.24) & Terms
                   </h4>
                   <p>
-                    <strong className="text-[#1C1917]">1. Broker Capacity:</strong>{' '}
+                    <strong className="text-zinc-950">1. Broker Capacity:</strong>{' '}
                     {formatBrokerCapacitySentence(brokerName, brokerCapacity)}
                   </p>
                   <p>
-                    <strong className="text-[#1C1917]">2. Carrier Affiliation:</strong>{' '}
+                    <strong className="text-zinc-950">2. Carrier Affiliation:</strong>{' '}
                     {hasCarrierRelationship
                       ? relationshipDetails?.trim() ||
                         'An affiliated business relationship exists between the broker and the direct air carrier(s) listed above.'
                       : `${brokerName} has no corporate or financial affiliation with the direct air carrier(s) operating these flights.`}
                   </p>
                   <p>
-                    <strong className="text-[#1C1917]">3. Liability Insurance:</strong>{' '}
+                    <strong className="text-zinc-950">3. Liability Insurance:</strong>{' '}
                     {carriesBrokerLiabilityInsurance
                       ? `${brokerName} maintains non-owned/charter broker liability insurance (${brokerLiabilityLimit}) in addition to the direct air carrier's primary aviation liability policy.`
                       : `${brokerName} does not carry separate broker aviation liability insurance; passenger and third-party liability coverage is provided solely by the direct air carrier in operational control.`}
                   </p>
                   <p>
-                    <strong className="text-[#1C1917]">
+                    <strong className="text-zinc-950">
                       4. Variable Post-Flight Contingencies:
                     </strong>{' '}
                     Part 135 totals include all known 2026 U.S. Federal Excise Taxes and domestic segment/facility fees. Additional charges apply only for client-requested extras or operational/weather contingencies (such as aircraft de-icing, heated hangarage, international overflight/handling permits, Wi-Fi data usage, or bespoke catering).
@@ -429,27 +423,27 @@ export default function ClientProposalSheet({
               )}
 
               {hasPart91Options && (
-                <div className={hasPart135Options ? 'pt-2 border-t border-[#E5DFD5]' : ''}>
-                  <h4 className="font-semibold uppercase tracking-[0.16em] text-[#1C1917] text-xs mb-1">
+                <div className={hasPart135Options ? 'pt-2 border-t border-zinc-200' : ''}>
+                  <h4 className="font-semibold uppercase tracking-[0.14em] text-zinc-950 text-xs mb-1">
                     14 CFR Part 91 Non-Commercial Operational Control & Tax Notice
                   </h4>
                   <p>
-                    Any option designated as <strong className="text-[#1C1917]">14 CFR Part 91</strong> represents a non-commercial owner or dry-lease flight estimate rather than a commercial air charter. Operational control rests solely with the aircraft owner or dry lessee (subject to 14 CFR § 91.23 Truth-in-Leasing requirements where applicable), and commercial IRC § 4261 Federal Excise Taxes do not apply.
+                    Any option designated as <strong className="text-zinc-950">14 CFR Part 91</strong> represents a non-commercial owner or dry-lease flight estimate rather than a commercial air charter. Operational control rests solely with the aircraft owner or dry lessee (subject to 14 CFR § 91.23 Truth-in-Leasing requirements where applicable), and commercial IRC § 4261 Federal Excise Taxes do not apply.
                   </p>
                 </div>
               )}
             </section>
 
             {/* Client Acceptance Line */}
-            <footer className="pt-3 border-t border-[#DDD6CC] flex flex-col sm:flex-row sm:items-end justify-between gap-4 text-[11px] text-[#78716C]">
+            <footer className="pt-3 border-t border-zinc-200 flex flex-col sm:flex-row sm:items-end justify-between gap-4 text-[11px] text-zinc-500">
               <div>
-                <p className="font-medium text-[#1C1917]">
-                  To confirm an option, reply with your preferred Option Number to initiate the agreement.
+                <p className="font-medium text-zinc-900">
+                  Confirm your preferred Option Number to initiate the Charter Agreement.
                 </p>
                 <p>Issued by {brokerName}</p>
               </div>
               <div className="sm:text-right">
-                <div className="w-56 border-b border-[#A8A29E] h-5 mb-1" />
+                <div className="w-56 border-b border-zinc-400 h-5 mb-1" />
                 <span>Client Authorization / Date</span>
               </div>
             </footer>

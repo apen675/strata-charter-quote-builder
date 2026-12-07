@@ -83,34 +83,34 @@ export default function FaaRegistryBar({
   }
 
   return (
-    <section className="bg-[#FAF8F5] rounded-2xl border border-[#DDD6CC] px-5 py-3.5 space-y-3">
+    <section className="bg-[#111114] border border-[#26262B] px-5 py-3.5 space-y-3">
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5 text-xs">
+        <div className="flex flex-wrap items-center gap-3 text-xs">
           <span
-            className={`inline-flex items-center gap-1.5 font-medium px-3 py-1 rounded-full border ${
+            className={`inline-flex items-center gap-2 font-medium uppercase tracking-[0.12em] px-2.5 py-1 border ${
               isFullRegistryLoaded
-                ? 'bg-emerald-950/[0.05] text-emerald-900 border-emerald-800/25'
-                : 'bg-[#EFECE6] text-[#57534E] border-[#D6CEC2]'
+                ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                : 'bg-amber-500/10 text-amber-300 border-amber-500/30'
             }`}
           >
             <span
-              className={`w-1.5 h-1.5 rounded-full ${
-                isFullRegistryLoaded ? 'bg-emerald-700' : 'bg-[#8A6A4B]'
+              className={`w-1.5 h-1.5 ${
+                isFullRegistryLoaded ? 'bg-emerald-400' : 'bg-amber-400'
               }`}
             />
             {isFullRegistryLoaded
-              ? 'Full US FAA Part 135 Registry'
-              : 'Starter Fleet Sample (6 Part 135)'}
+              ? 'FAA Part 135 Registry Online'
+              : 'Sample Fleet Loaded (6 Tails)'}
           </span>
 
-          <span className="font-mono text-[#1C1917] font-medium">
+          <span className="text-zinc-200 font-medium tabular-nums">
             {meta.totalAircraftCount.toLocaleString()} Aircraft ·{' '}
             {meta.totalOperatorCount.toLocaleString()} Operators
           </span>
 
-          <span className="text-[#A8A29E] hidden sm:inline">✦</span>
+          <span className="text-zinc-600 hidden sm:inline">·</span>
 
-          <span className="text-[#78716C]">
+          <span className="text-zinc-400">
             {meta.sourceLabel} (Rev {meta.faaUpdatedDate})
           </span>
         </div>
@@ -119,7 +119,7 @@ export default function FaaRegistryBar({
           <input
             ref={fileInputRef}
             type="file"
-            accept=".xlsx,.xls,.csv"
+            accept=".xlsx,.xlxs,.xls,.csv"
             onChange={handleFileChange}
             className="hidden"
           />
@@ -127,20 +127,18 @@ export default function FaaRegistryBar({
           <button
             type="button"
             onClick={() => setShowInstructions((prev) => !prev)}
-            className="ui-btn text-xs font-medium px-3 py-1.5 rounded-full bg-white hover:bg-[#EFECE6] text-[#57534E] border border-[#D6CEC2]"
+            className="aero-btn text-xs font-medium px-3 py-1.5 bg-[#18181C] hover:bg-[#222228] text-zinc-300 border border-[#2E2E34]"
           >
-            {showInstructions ? 'Hide Guide' : 'FAA File Guide'}
+            {showInstructions ? 'Close Guide' : 'FAA Data Guide →'}
           </button>
 
           <button
             type="button"
             disabled={isImporting}
             onClick={() => fileInputRef.current?.click()}
-            className="ui-btn text-xs font-medium px-4 py-1.5 rounded-full bg-[#1C1917] hover:bg-[#292524] text-[#FAF8F5]"
+            className="aero-btn text-xs font-medium px-3.5 py-1.5 bg-zinc-100 hover:bg-white text-zinc-950"
           >
-            {isImporting
-              ? 'Importing Registry...'
-              : 'Import FAA Workbook (.xlsx)'}
+            {isImporting ? 'Importing...' : 'Import FAA Spreadsheet →'}
           </button>
 
           {isFullRegistryLoaded && (
@@ -148,14 +146,14 @@ export default function FaaRegistryBar({
               <button
                 type="button"
                 onClick={handleExportJson}
-                className="ui-btn text-xs font-medium px-3.5 py-1.5 rounded-full bg-white hover:bg-[#EFECE6] text-[#1C1917] border border-[#D6CEC2]"
+                className="aero-btn text-xs font-medium px-3 py-1.5 bg-[#18181C] hover:bg-[#222228] text-zinc-200 border border-[#2E2E34]"
               >
-                Download JSON for Repo
+                Download JSON
               </button>
               <button
                 type="button"
                 onClick={handleReset}
-                className="ui-btn text-xs font-medium px-3 py-1.5 rounded-full bg-white hover:bg-red-50 text-[#78716C] hover:text-red-800 border border-[#D6CEC2]"
+                className="aero-btn text-xs font-medium px-2.5 py-1.5 bg-transparent hover:bg-red-950/40 text-zinc-400 hover:text-red-300 border border-[#26262B]"
               >
                 Reset
               </button>
@@ -165,35 +163,36 @@ export default function FaaRegistryBar({
       </div>
 
       {showInstructions && (
-        <div className="rounded-xl bg-[#F3EFEA] border border-[#DDD6CC] p-4 text-xs text-[#44403C] space-y-1.5 leading-relaxed">
-          <p className="font-semibold text-[#1C1917]">
-            Load all 11,500+ FAA-certificated Part 135 aircraft once:
+        <div className="bg-[#09090B] border border-[#26262B] p-4 text-xs text-zinc-300 space-y-1.5 leading-relaxed">
+          <p className="font-semibold text-white">
+            Load the complete FAA Part 135 registry (11,500+ aircraft):
           </p>
-          <ol className="list-decimal list-inside space-y-1">
+          <ol className="list-decimal list-inside space-y-1 text-zinc-400">
             <li>
-              Download <code className="font-mono">Part_135_Operator_and_Aircraft.xlsx</code> from the{' '}
+              Download the Excel spreadsheet from the{' '}
               <a
                 href={OFFICIAL_FAA_PART135_URL}
                 target="_blank"
                 rel="noreferrer"
-                className="underline font-medium text-[#1C1917] hover:text-[#8A6A4B]"
+                className="underline text-zinc-200 hover:text-white"
               >
-                FAA Legal Part 135 Holders page
+                FAA Legal Part 135 Holders page ↗
               </a>
               .
             </li>
             <li>
-              Click <strong>Import FAA Workbook (.xlsx)</strong> above and select that file.
+              Click <strong className="text-zinc-200">Import FAA Spreadsheet →</strong> and select the downloaded file.
             </li>
             <li>
-              Click <strong>Download JSON for Repo</strong> and replace <code className="font-mono">src/data/part135Fleet.json</code> so the entire US registry is baked into your website permanently.
+              Click <strong className="text-zinc-200">Download JSON</strong> and save it over{' '}
+              <span className="text-zinc-200">src/data/part135Fleet.json</span> in VS Code so the full US fleet is permanently built into your site.
             </li>
           </ol>
         </div>
       )}
 
       {errorMsg && (
-        <p className="text-xs text-red-900 bg-red-50 border border-red-200 rounded-xl px-3.5 py-2">
+        <p className="text-xs text-red-300 bg-red-950/40 border border-red-800/50 px-3.5 py-2">
           {errorMsg}
         </p>
       )}

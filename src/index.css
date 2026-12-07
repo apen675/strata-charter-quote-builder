@@ -2,33 +2,27 @@
 
 @layer base {
   :root {
-    --ease-fluent: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-aerospace: cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   body {
-    font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-    background-color: #f3efea;
-    color: #1c1917;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: #09090b;
+    color: #f4f4f5;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
   .font-display {
-    font-family: 'Fraunces', Georgia, serif;
-    font-variation-settings: 'SOFT' 50, 'WONK' 1;
-  }
-
-  code,
-  pre,
-  .font-mono {
-    font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+    font-family: 'Space Grotesk', 'Inter', sans-serif;
   }
 }
 
-@keyframes editorialFadeIn {
+@keyframes aerospaceReveal {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -37,30 +31,28 @@
 }
 
 .view-transition {
-  animation: editorialFadeIn 0.36s var(--ease-fluent) both;
+  animation: aerospaceReveal 0.32s var(--ease-aerospace) both;
 }
 
-.surface-card {
+.aero-card {
   transition:
-    transform 0.28s var(--ease-fluent),
-    box-shadow 0.28s var(--ease-fluent),
-    border-color 0.22s ease;
+    border-color 0.22s var(--ease-aerospace),
+    background-color 0.22s var(--ease-aerospace);
 }
 
-.surface-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 12px 28px -12px rgba(28, 25, 23, 0.12);
+.aero-card:hover {
+  border-color: #3f3f46;
 }
 
-.ui-btn {
+.aero-btn {
   transition:
-    background-color 0.18s ease,
-    border-color 0.18s ease,
-    color 0.18s ease,
-    transform 0.14s var(--ease-fluent);
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease,
+    transform 0.14s var(--ease-aerospace);
 }
 
-.ui-btn:active:not(:disabled) {
+.aero-btn:active:not(:disabled) {
   transform: scale(0.985);
 }
 
@@ -72,14 +64,14 @@
 
   body {
     background-color: #ffffff !important;
+    color: #09090b !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
 
   .view-transition,
-  .surface-card {
+  .aero-card {
     animation: none !important;
     transform: none !important;
-    box-shadow: none !important;
   }
 }
