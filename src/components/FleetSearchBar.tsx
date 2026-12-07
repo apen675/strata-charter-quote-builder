@@ -26,7 +26,6 @@ export default function FleetSearchBar({
   const [highlightedIndex, setHighlightedIndex] = useState(0)
   const inputRef = useRef<HTMLInputElement | null>(null)
 
-  // Global Ctrl+K / Cmd+K shortcut to pop open the search modal
   useEffect(() => {
     const handleGlobalKeyDown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
@@ -41,7 +40,6 @@ export default function FleetSearchBar({
     return () => window.removeEventListener('keydown', handleGlobalKeyDown)
   }, [isOpen])
 
-  // Auto-focus the search input whenever the modal opens
   useEffect(() => {
     if (isOpen) {
       setTimeout(() => {
@@ -86,11 +84,10 @@ export default function FleetSearchBar({
 
   return (
     <>
-      {/* Top Header Trigger Button */}
       <button
         type="button"
         onClick={() => setIsOpen(true)}
-        className="aero-btn bg-[#111114] hover:bg-[#18181C] border border-[#2E2E34] hover:border-zinc-500 px-3.5 py-1.5 flex items-center gap-3 text-xs text-zinc-300"
+        className="aero-btn rounded-xl bg-[#141418] hover:bg-[#1B1B20] border border-white/10 hover:border-white/20 px-4 py-2 flex items-center gap-3 text-xs text-zinc-300 transition-colors"
       >
         <svg
           className="w-3.5 h-3.5 text-zinc-400 shrink-0"
@@ -106,14 +103,13 @@ export default function FleetSearchBar({
           />
         </svg>
         <span className="truncate">
-          Search FAA Fleet ({totalAircraftCount.toLocaleString()})...
+          Search FAA Fleet ({totalAircraftCount.toLocaleString()} aircraft)...
         </span>
-        <kbd className="hidden sm:inline-block text-[10px] font-medium tracking-wider text-zinc-500 bg-[#09090B] border border-[#26262B] px-1.5 py-0.5">
+        <kbd className="hidden sm:inline-block rounded-md text-[11px] font-medium text-zinc-400 bg-[#09090B] border border-white/10 px-2 py-0.5">
           Ctrl K
         </kbd>
       </button>
 
-      {/* Centered Spotlight Search Modal */}
       {isOpen && (
         <div
           onClick={() => setIsOpen(false)}
@@ -121,12 +117,11 @@ export default function FleetSearchBar({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl bg-[#111114] border border-[#3F3F46] shadow-2xl overflow-hidden"
+            className="w-full max-w-2xl rounded-2xl bg-[#111114] border border-white/15 shadow-2xl overflow-hidden"
           >
-            {/* Large Search Bar Header */}
-            <div className="relative flex items-center border-b border-[#26262B] bg-[#09090B]">
+            <div className="relative flex items-center border-b border-white/10 bg-[#0B0B0E]">
               <svg
-                className="w-5 h-5 text-zinc-400 ml-4 shrink-0"
+                className="w-5 h-5 text-zinc-400 ml-5 shrink-0"
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
@@ -145,15 +140,15 @@ export default function FleetSearchBar({
                 value={query}
                 onChange={(e) => runSearch(e.target.value)}
                 onKeyDown={handleModalKeyDown}
-                placeholder="Type tail number (N128BC), operator (Makers Air), or jet model..."
-                className="w-full bg-transparent px-3.5 py-4 text-sm sm:text-base text-white placeholder-zinc-500 focus:outline-none"
+                placeholder="Search by tail number (N128BC), operator (Makers Air), or jet model..."
+                className="w-full bg-transparent px-4 py-4 text-sm sm:text-base text-white placeholder-zinc-500 focus:outline-none"
               />
 
               {query && (
                 <button
                   type="button"
                   onClick={() => runSearch('')}
-                  className="text-xs text-zinc-400 hover:text-white px-2.5 py-1 mr-1"
+                  className="text-xs text-zinc-400 hover:text-white px-3 py-1.5 mr-1"
                 >
                   Clear
                 </button>
@@ -162,17 +157,16 @@ export default function FleetSearchBar({
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                className="mr-3 text-[11px] font-medium uppercase tracking-wider text-zinc-400 hover:text-white bg-[#18181C] border border-[#2E2E34] px-2.5 py-1"
+                className="mr-4 rounded-lg text-xs font-medium text-zinc-400 hover:text-white bg-[#18181D] border border-white/10 px-2.5 py-1"
               >
                 Esc
               </button>
             </div>
 
-            {/* Modal Body: Quick Chips or Instant Results */}
             {!query.trim() ? (
-              <div className="p-5 space-y-3">
-                <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-zinc-400">
-                  Quick Search · {totalAircraftCount.toLocaleString()} Verified Part 135 Tails Indexed
+              <div className="p-6 sm:p-7 space-y-4">
+                <p className="text-xs font-medium text-zinc-400">
+                  Popular Aircraft · {totalAircraftCount.toLocaleString()} Verified Part 135 Tails Indexed
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {QUICK_SEARCH_CHIPS.map((chip) => (
@@ -180,28 +174,28 @@ export default function FleetSearchBar({
                       key={chip}
                       type="button"
                       onClick={() => runSearch(chip)}
-                      className="aero-btn text-xs font-medium px-3 py-1.5 bg-[#18181C] hover:bg-[#222228] text-zinc-200 border border-[#2E2E34]"
+                      className="aero-btn rounded-xl text-xs font-medium px-3.5 py-2 bg-[#18181D] hover:bg-[#222229] text-zinc-200 border border-white/10"
                     >
                       {chip}
                     </button>
                   ))}
                 </div>
-                <p className="text-xs text-zinc-500 pt-1">
-                  Tip: Combine terms like <span className="text-zinc-300">Phenom FXE</span> or{' '}
-                  <span className="text-zinc-300">Challenger 350</span> to narrow results, then press Enter to load into your quote.
+                <p className="text-xs text-zinc-500 pt-1 leading-relaxed">
+                  Combine words like <span className="text-zinc-300">Phenom FXE</span> or{' '}
+                  <span className="text-zinc-300">Challenger 350</span> to narrow results, then press Enter to load the aircraft into your quote.
                 </p>
               </div>
             ) : results.length === 0 ? (
-              <div className="px-5 py-10 text-center space-y-1">
+              <div className="px-6 py-12 text-center space-y-1.5">
                 <p className="text-sm font-medium text-zinc-200">
                   No matching aircraft or Part 135 operator found
                 </p>
                 <p className="text-xs text-zinc-500">
-                  No results for “{query}” — if this is a private owner or dry-lease aircraft, switch Section 02 to Part 91 mode.
+                  No results for &ldquo;{query}&rdquo;. If this is a private owner or dry-lease aircraft, switch Operating Authority to Part 91.
                 </p>
               </div>
             ) : (
-              <div className="max-h-[55vh] overflow-y-auto divide-y divide-[#26262B]">
+              <div className="max-h-[55vh] overflow-y-auto divide-y divide-white/[0.06]">
                 {results.map((record, index) => {
                   const isActive = index === highlightedIndex
                   return (
@@ -210,13 +204,13 @@ export default function FleetSearchBar({
                       type="button"
                       onMouseEnter={() => setHighlightedIndex(index)}
                       onClick={() => handleSelect(record)}
-                      className={`w-full text-left px-5 py-3.5 transition-colors flex items-center justify-between gap-4 ${
-                        isActive ? 'bg-[#1C1C22]' : 'hover:bg-[#18181C]'
+                      className={`w-full text-left px-6 py-4 transition-colors flex items-center justify-between gap-4 ${
+                        isActive ? 'bg-[#1A1A20]' : 'hover:bg-[#16161B]'
                       }`}
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-2.5">
-                          <span className="text-sm font-semibold tracking-wider text-white">
+                          <span className="text-sm font-semibold text-white">
                             {record.tailNumber}
                           </span>
                           <span className="text-xs font-medium text-zinc-200 truncate">
@@ -229,19 +223,19 @@ export default function FleetSearchBar({
                         </p>
                       </div>
 
-                      <div className="shrink-0 flex flex-col items-end gap-1">
+                      <div className="shrink-0 flex flex-col items-end gap-1.5">
                         <span
-                          className={`text-[10px] font-semibold uppercase tracking-[0.12em] px-2.5 py-0.5 border ${
+                          className={`rounded-full text-[11px] font-medium px-3 py-0.5 border ${
                             record.operatingPart === 'part_91'
-                              ? 'bg-zinc-800 text-zinc-300 border-zinc-700'
-                              : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                              ? 'bg-zinc-800 text-zinc-300 border-white/10'
+                              : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/25'
                           }`}
                         >
                           {record.operatingPart === 'part_91'
                             ? 'Part 91'
                             : `Part 135 · ${record.homeBaseIcao || 'USA'}`}
                         </span>
-                        <span className="text-[11px] text-zinc-500">
+                        <span className="text-xs text-zinc-500">
                           {record.cabinClass} · {record.maxPassengers} pax
                         </span>
                       </div>
