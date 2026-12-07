@@ -29,6 +29,13 @@ const sampleFleet = (
   Array.isArray(fleetData) ? fleetData : []
 ) as Part135AircraftRecord[]
 
+// Change this to any 6-digit PIN you want for the FAA Registry tab
+const REGISTRY_ADMIN_PIN = '135910'
+const MAX_PIN_ATTEMPTS = 5
+const LOCKOUT_DURATION_MS = 60 * 60 * 1000 // 1 hour
+const LOCKOUT_STORAGE_KEY = 'fqd_registry_lockout_until'
+const ATTEMPTS_STORAGE_KEY = 'fqd_registry_failed_attempts'
+
 const DEFAULT_TIER_LABELS: Record<1 | 2 | 3, string> = {
   1: 'Value / Turboprop Option',
   2: 'Recommended Light Jet',
@@ -46,6 +53,21 @@ export default function App() {
   const [viewMode, setViewMode] = useState<'workbench' | 'preview' | 'registry'>(
     'workbench'
   )
+  const [isRegistryUnlocked, setIsRegistryUnlocked] = useState<boolean>(() => {
+    return sessionStorage.getItem('fqd_registry_unlocked') === 'true'
+  })
+  const [pinInput, setPinInput] = useState('')
+  const [pinError, setPinError] = useState(false)
+  const [failedAttempts, setFailedAttempts] = useState<number>(() => {
+    const saved = Number(localStorage.getItem(ATTEMPTS_STORAGE_KEY) || '0')
+    return Number.isFinite(saved) ? saved : 0
+  })
+  const [lockoutUntil, setLockoutUntil] = useState<number>(() => {
+    const saved = Number(localStorage.getItem(LOCKOUT_STORAGE_KEY) || '0')
+    return saved > Date.now() ? saved : 0
+  })
+  const [nowTick, setNowTick] = useState<number>(() => Date.now())
+
   const [registryMeta, setRegistryMeta] = useState<RegistryMetadata>(() =>
     getActiveRegistryMeta()
   )
@@ -60,6 +82,25 @@ export default function App() {
       }
     })
   }, [])
+
+  // Live 1-second countdown timer while the 1-hour lockout is active
+  useEffect(() => {
+    if (lockoutUntil <= 0) return
+
+    const timer = window.setInterval(() => {
+      const current = Date.now()
+      setNowTick(current)
+      if (current >= lockoutUntil) {
+        setLockoutUntil(0)
+        setFailedAttempts(0)
+        setPinError(false)
+        localStorage.removeItem(LOCKOUT_STORAGE_KEY)
+        localStorage.removeItem(ATTEMPTS_STORAGE_KEY)
+      }
+    }, 1000)
+
+    return () => window.clearInterval(timer)
+  }, [lockoutUntil])
 
   // Active Workbench State
   const [operatingPart, setOperatingPart] = useState<OperatingPart>('part_135')
@@ -102,6 +143,56 @@ export default function App() {
 
   const populatedCount = slots.filter(Boolean).length
   const quickSampleButtons = sampleFleet.slice(0, 8)
+
+  const isLockedOut = lockoutUntil > nowTick
+  const remainingMs = Math.max(0, lockoutUntil - nowTick)
+  const remainingMinutes = Math.floor(remainingMs / 60000)
+  const remainingSeconds = Math.floor((remainingMs % 60000) / 1000)
+  const attemptsRemaining = Math.max(0, MAX_PIN_ATTEMPTS - failedAttempts)
+
+  const handleUnlockRegistry = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (Date.now() < lockoutUntil) {
+      setNowTick(Date.now())
+      return
+    }
+
+    if (pinInput.trim() === REGISTRY_ADMIN_PIN) {
+      setIsRegistryUnlocked(true)
+      setPinInput('')
+      setPinError(false)
+      setFailedAttempts(0)
+      setLockoutUntil(0)
+      localStorage.removeItem(ATTEMPTS_STORAGE_KEY)
+      localStorage.removeItem(LOCKOUT_STORAGE_KEY)
+      sessionStorage.setItem('fqd_registry_unlocked', 'true')
+      return
+    }
+
+    const nextAttempts = failedAttempts + 1
+    setPinInput('')
+    setPinError(true)
+
+    if (nextAttempts >= MAX_PIN_ATTEMPTS) {
+      const unlockTime = Date.now() + LOCKOUT_DURATION_MS
+      setFailedAttempts(nextAttempts)
+      setLockoutUntil(unlockTime)
+      setNowTick(Date.now())
+      localStorage.setItem(ATTEMPTS_STORAGE_KEY, String(nextAttempts))
+      localStorage.setItem(LOCKOUT_STORAGE_KEY, String(unlockTime))
+    } else {
+      setFailedAttempts(nextAttempts)
+      localStorage.setItem(ATTEMPTS_STORAGE_KEY, String(nextAttempts))
+    }
+  }
+
+  const handleLockRegistry = () => {
+    setIsRegistryUnlocked(false)
+    setPinInput('')
+    setPinError(false)
+    sessionStorage.removeItem('fqd_registry_unlocked')
+    setViewMode('workbench')
+  }
 
   const syncRouteTaxDefaults = (nextRoute: string) => {
     setSegmentCount(countSegmentsFromRoute(nextRoute))
@@ -369,7 +460,10 @@ export default function App() {
             </button>
             <button
               type="button"
-              onClick={() => setViewMode('registry')}
+              onClick={() => {
+                setPinError(false)
+                setViewMode('registry')
+              }}
               className={`aero-btn px-3.5 py-1.5 text-xs font-medium ${
                 viewMode === 'registry'
                   ? 'bg-zinc-100 text-zinc-950 font-semibold'
@@ -400,57 +494,157 @@ export default function App() {
             onLoadDemoProposal={handleLoadDemoProposal}
           />
         ) : viewMode === 'registry' ? (
-          <div className="view-transition space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          !isRegistryUnlocked ? (
+            <div className="view-transition max-w-md mx-auto mt-10 bg-[#111114] border border-[#26262B] p-6 space-y-5">
               <div>
                 <p className="text-xs font-medium text-zinc-400">
-                  Fleet Database
+                  Restricted Fleet Database
                 </p>
-                <h2 className="mt-0.5 text-xl font-semibold tracking-tight text-white">
-                  FAA Part 135 Registry
+                <h2 className="mt-1 text-xl font-semibold tracking-tight text-white">
+                  Enter 6-Digit PIN
                 </h2>
+                <p className="mt-1.5 text-xs text-zinc-400 leading-relaxed">
+                  Unlock weekly FAA Part 135 spreadsheet uploads and database reset controls.
+                </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setViewMode('workbench')}
-                className="aero-btn px-4 py-2 bg-[#18181C] hover:bg-[#222228] text-zinc-200 border border-[#2E2E34] text-xs font-medium self-start sm:self-auto"
-              >
-                ← Back to Workbench
-              </button>
-            </div>
 
-            <FaaRegistryBar
-              meta={registryMeta}
-              onRegistryUpdated={setRegistryMeta}
-            />
+              {isLockedOut ? (
+                <div className="space-y-4">
+                  <div className="bg-red-500/[0.08] border border-red-500/30 p-4 space-y-1.5">
+                    <p className="text-xs font-semibold text-red-400">
+                      Too Many Incorrect Attempts
+                    </p>
+                    <p className="text-xs text-red-200 leading-relaxed">
+                      FAA Registry access is locked for 1 hour. Try again in{' '}
+                      <span className="font-semibold text-white">
+                        {remainingMinutes}m {String(remainingSeconds).padStart(2, '0')}s
+                      </span>
+                      .
+                    </p>
+                  </div>
 
-            <div className="bg-[#111114] border border-[#26262B] p-6 grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-              <div>
-                <span className="block text-zinc-400">
-                  Verified Part 135 Aircraft
-                </span>
-                <span className="mt-1 block text-lg font-semibold text-white">
-                  {registryMeta.totalAircraftCount.toLocaleString()}
-                </span>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('workbench')}
+                    className="aero-btn w-full py-2 px-4 bg-[#18181C] hover:bg-[#222228] text-zinc-200 border border-[#2E2E34] text-xs font-medium"
+                  >
+                    ← Back to Workbench
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleUnlockRegistry} className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-medium text-zinc-400">
+                      6-Digit Admin PIN
+                    </label>
+                    <input
+                      type="password"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      autoFocus
+                      maxLength={6}
+                      value={pinInput}
+                      onChange={(e) => {
+                        const digitsOnly = e.target.value.replace(/\D/g, '')
+                        setPinInput(digitsOnly)
+                        if (pinError) setPinError(false)
+                      }}
+                      placeholder="••••••"
+                      className="mt-1 w-full bg-[#09090B] border border-[#2E2E34] px-3.5 py-2.5 text-base tracking-[0.35em] text-white placeholder-zinc-600 focus:border-zinc-400 focus:outline-none"
+                    />
+                    {pinError && (
+                      <p className="mt-1.5 text-xs text-red-400">
+                        Incorrect PIN. {attemptsRemaining}{' '}
+                        {attemptsRemaining === 1 ? 'attempt' : 'attempts'} remaining before 1-hour lockout.
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2.5">
+                    <button
+                      type="submit"
+                      disabled={pinInput.length !== 6}
+                      className="aero-btn flex-1 py-2 px-4 bg-zinc-100 hover:bg-white disabled:bg-zinc-800 disabled:text-zinc-500 text-zinc-950 text-xs font-semibold"
+                    >
+                      Unlock Registry →
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPinInput('')
+                        setPinError(false)
+                        setViewMode('workbench')
+                      }}
+                      className="aero-btn py-2 px-4 bg-[#18181C] hover:bg-[#222228] text-zinc-300 border border-[#2E2E34] text-xs font-medium"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          ) : (
+            <div className="view-transition space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                  <p className="text-xs font-medium text-zinc-400">
+                    Fleet Database
+                  </p>
+                  <h2 className="mt-0.5 text-xl font-semibold tracking-tight text-white">
+                    FAA Part 135 Registry
+                  </h2>
+                </div>
+                <div className="flex items-center gap-2 self-start sm:self-auto">
+                  <button
+                    type="button"
+                    onClick={handleLockRegistry}
+                    className="aero-btn px-3.5 py-2 bg-[#18181C] hover:bg-[#222228] text-zinc-300 border border-[#2E2E34] text-xs font-medium"
+                  >
+                    Lock Tab
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('workbench')}
+                    className="aero-btn px-4 py-2 bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-semibold"
+                  >
+                    ← Back to Workbench
+                  </button>
+                </div>
               </div>
-              <div>
-                <span className="block text-zinc-400">
-                  Active Air Carriers
-                </span>
-                <span className="mt-1 block text-lg font-semibold text-white">
-                  {registryMeta.totalOperatorCount.toLocaleString()}
-                </span>
-              </div>
-              <div>
-                <span className="block text-zinc-400">
-                  Database Source
-                </span>
-                <span className="mt-1 block text-sm font-medium text-emerald-400">
-                  {registryMeta.sourceLabel}
-                </span>
+
+              <FaaRegistryBar
+                meta={registryMeta}
+                onRegistryUpdated={setRegistryMeta}
+              />
+
+              <div className="bg-[#111114] border border-[#26262B] p-6 grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                <div>
+                  <span className="block text-zinc-400">
+                    Verified Part 135 Aircraft
+                  </span>
+                  <span className="mt-1 block text-lg font-semibold text-white">
+                    {registryMeta.totalAircraftCount.toLocaleString()}
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-zinc-400">
+                    Active Air Carriers
+                  </span>
+                  <span className="mt-1 block text-lg font-semibold text-white">
+                    {registryMeta.totalOperatorCount.toLocaleString()}
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-zinc-400">
+                    Database Source
+                  </span>
+                  <span className="mt-1 block text-sm font-medium text-emerald-400">
+                    {registryMeta.sourceLabel}
+                  </span>
+                </div>
               </div>
             </div>
-          </div>
+          )
         ) : (
           <div className="view-transition space-y-6">
             {/* Operator Quote Intake */}
