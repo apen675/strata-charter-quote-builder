@@ -4,6 +4,7 @@ import FaaRegistryBar from './components/FaaRegistryBar'
 import FleetSearchBar from './components/FleetSearchBar'
 import ProposalComparisonDeck from './components/ProposalComparisonDeck'
 import StrataLogo from './components/StrataLogo'
+import WelcomePage from './components/WelcomePage'
 import fleetData from './data/part135Fleet.json'
 import type {
   BrokerCapacity,
@@ -51,9 +52,9 @@ function formatUsd(amount: number): string {
 }
 
 export default function App() {
-  const [viewMode, setViewMode] = useState<'workbench' | 'preview' | 'registry'>(
-    'workbench'
-  )
+  const [viewMode, setViewMode] = useState<
+    'welcome' | 'workbench' | 'preview' | 'registry'
+  >('welcome')
   const [showGuide, setShowGuide] = useState(false)
   const [showDisclosureText, setShowDisclosureText] = useState(true)
 
@@ -408,6 +409,19 @@ export default function App() {
     setTimeout(() => setCopied(false), 2000)
   }
 
+  if (viewMode === 'welcome') {
+    return (
+      <WelcomePage
+        totalAircraftCount={registryMeta.totalAircraftCount}
+        onEnterWorkbench={() => setViewMode('workbench')}
+        onOpenSampleProposal={() => {
+          handleLoadDemoProposal()
+          setViewMode('preview')
+        }}
+      />
+    )
+  }
+
   return (
     <div className="min-h-screen bg-[#09090B] print:bg-white text-zinc-100 print:text-zinc-950">
       {/* Spacious Top Navigation Header */}
@@ -416,11 +430,16 @@ export default function App() {
           {/* Strata Vector Logo + Compact Search Trigger Directly Underneath */}
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-4">
-              <h1 className="text-white">
+              <button
+                type="button"
+                onClick={() => setViewMode('welcome')}
+                title="Back to Strata Home"
+                className="text-white hover:opacity-85 transition-opacity text-left"
+              >
                 <StrataLogo size="md" />
-              </h1>
+              </button>
               <span className="hidden lg:inline-block text-xs text-zinc-500 border-l border-white/10 pl-4">
-                Private Aviation Quoting · Part 135 &amp; 2026 IRS Compliance
+                Private Aviation Quoting · Part 135 & 2026 IRS Compliance
               </span>
             </div>
 
@@ -502,7 +521,7 @@ export default function App() {
                   Quick Broker Guide
                 </span>
                 <h2 className="mt-1 text-xl font-semibold text-white">
-                  How to Build &amp; Send a Charter Quote in 4 Steps
+                  How to Build & Send a Charter Quote in 4 Steps
                 </h2>
               </div>
               <button
@@ -532,7 +551,7 @@ export default function App() {
                   Step 2
                 </span>
                 <h3 className="text-sm font-semibold text-white">
-                  Verify Part 135 &amp; Markup
+                  Verify Part 135 & Markup
                 </h3>
                 <p className="text-xs text-zinc-400 leading-relaxed">
                   Confirm the green Part 135 badge appears on the right (so you never sell an illegal private plane), then enter your commission % and your own desk name.
@@ -801,10 +820,10 @@ export default function App() {
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <span className="text-xs font-medium text-zinc-400">
-                        Step 2 · Aircraft &amp; Authority
+                        Step 2 · Aircraft & Authority
                       </span>
                       <h2 className="mt-1 text-xl font-semibold tracking-tight text-white">
-                        Aircraft &amp; Operating Rules
+                        Aircraft & Operating Rules
                       </h2>
                     </div>
                     {activeEditingSlot && (
@@ -906,7 +925,7 @@ export default function App() {
                 <div className="space-y-5">
                   <div>
                     <h3 className="text-base font-semibold text-white">
-                      Route, Pricing &amp; Taxes
+                      Route, Pricing & Taxes
                     </h3>
                     <p className="text-xs text-zinc-500 mt-0.5">
                       Enter the airports, operator price, and your broker commission percentage.
@@ -1074,7 +1093,7 @@ export default function App() {
                 <div className="space-y-5">
                   <div>
                     <h3 className="text-base font-semibold text-white">
-                      Your Desk &amp; DOT Disclosure Settings
+                      Your Desk & DOT Disclosure Settings
                     </h3>
                     <p className="text-xs text-zinc-500 mt-0.5">
                       This identifies you as the broker on the client proposal and mandatory DOT notices.
@@ -1162,7 +1181,7 @@ export default function App() {
               <div className="lg:col-span-5 rounded-2xl bg-[#111114] border border-white/[0.08] p-8 sm:p-10 space-y-7">
                 <div>
                   <span className="text-xs font-medium text-zinc-400">
-                    Step 3 · Review &amp; Save
+                    Step 3 · Review & Save
                   </span>
                   <h2 className="mt-1 text-xl font-semibold tracking-tight text-white">
                     Client Quote Summary
@@ -1207,7 +1226,7 @@ export default function App() {
 
                     {operatingPart === 'part_91' ? (
                       <div className="flex justify-between text-zinc-400">
-                        <span>Commercial FET &amp; Segment Fees</span>
+                        <span>Commercial FET & Segment Fees</span>
                         <span className="font-medium text-zinc-200">$0.00 (Exempt)</span>
                       </div>
                     ) : taxRegime === 'domestic_or_225_zone' ? (
