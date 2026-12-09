@@ -9,11 +9,9 @@ import StaffRegistryGate, {
 } from './components/StaffRegistryGate'
 import StrataLogo from './components/StrataLogo'
 import WelcomePage from './components/WelcomePage'
-import fleetData from './data/part135Fleet.json'
 import type {
   BrokerCapacity,
   OperatingPart,
-  Part135AircraftRecord,
   ProposalOption,
   RegistryMetadata,
   TripTaxRegime,
@@ -24,25 +22,24 @@ import {
   setActiveFleetRegistry,
   verifyAndBuildPart295Disclosure,
 } from './utils/part135Lookup'
-import { parseOperatorEmail, SAMPLE_OPERATOR_EMAILS } from './utils/quoteParser'
+import { parseOperatorEmail } from './utils/quoteParser'
 import {
   calculate2026CharterTaxes,
   countSegmentsFromRoute,
   detectInternationalRoute,
 } from './utils/taxEngine'
 
-const sampleFleet = (
-  Array.isArray(fleetData) ? fleetData : []
-) as Part135AircraftRecord[]
-
 const DEFAULT_TIER_LABELS: Record<1 | 2 | 3, string> = {
-  1: 'Value / Turboprop Option',
-  2: 'Recommended Light Jet',
-  3: 'Super-Midsize Cabin Upgrade',
+  1: 'Option 01',
+  2: 'Option 02',
+  3: 'Option 03',
 }
 
 const QUOTE_HISTORY_STORAGE_KEY = 'strata_saved_quotes_v1'
 const MAX_SAVED_QUOTES = 15
+
+const INTAKE_PANEL_IMAGE_URL =
+  'https://images.unsplash.com/photo-1767473860953-c56c5ba9ebac?fm=jpg&q=85&w=2000&auto=format&fit=crop'
 
 interface SavedQuoteRecord {
   id: string
@@ -108,35 +105,35 @@ export default function App() {
     }
   }, [showStaffTab, viewMode])
 
-  // Active Workbench State
+  // Active Workbench State — Completely Blank by Default
   const [operatingPart, setOperatingPart] = useState<OperatingPart>('part_135')
-  const [tailInput, setTailInput] = useState('N128BC')
-  const [aircraftType, setAircraftType] = useState('Embraer Phenom 300E')
-  const [routeInput, setRouteInput] = useState('KBCT -> KTEB')
-  const [operatorQuoteUsd, setOperatorQuoteUsd] = useState(18400)
+  const [tailInput, setTailInput] = useState('')
+  const [aircraftType, setAircraftType] = useState('')
+  const [routeInput, setRouteInput] = useState('')
+  const [operatorQuoteUsd, setOperatorQuoteUsd] = useState(0)
   const [passThroughExtrasUsd, setPassThroughExtrasUsd] = useState(0)
   const [taxesIncluded, setTaxesIncluded] = useState(false)
 
   // 2026 IRS Tax & Margin Controls
-  const [brokerMarkupPercent, setBrokerMarkupPercent] = useState(8)
-  const [passengerCount, setPassengerCount] = useState(6)
+  const [brokerMarkupPercent, setBrokerMarkupPercent] = useState(0)
+  const [passengerCount, setPassengerCount] = useState(1)
   const [segmentCount, setSegmentCount] = useState(1)
   const [taxRegime, setTaxRegime] = useState<TripTaxRegime>('domestic_or_225_zone')
   const [isRuralExempt, setIsRuralExempt] = useState(false)
   const [intlDeparturesArrivals, setIntlDeparturesArrivals] = useState(2)
 
-  // Broker & 14 CFR Part 295 Controls
+  // Broker & 14 CFR Part 295 Controls — Blank by Default
   const [brokerName, setBrokerName] = useState('')
   const [brokerContact, setBrokerContact] = useState('')
   const [capacity, setCapacity] = useState<BrokerCapacity>('agent_of_charterer')
   const [hasRelationship, setHasRelationship] = useState(false)
-  const [carriesInsurance, setCarriesInsurance] = useState(true)
-  const [insuranceLimit, setInsuranceLimit] = useState('$50,000,000 CSL')
+  const [carriesInsurance, setCarriesInsurance] = useState(false)
+  const [insuranceLimit, setInsuranceLimit] = useState('')
   const [copied, setCopied] = useState(false)
 
-  // 3-Option Client Proposal Deck State
-  const [clientName, setClientName] = useState('Meridian Capital Partners')
-  const [tripDate, setTripDate] = useState('December 19, 2026')
+  // 3-Option Client Proposal Deck State — Blank by Default
+  const [clientName, setClientName] = useState('')
+  const [tripDate, setTripDate] = useState('')
   const [slots, setSlots] = useState<Array<ProposalOption | null>>([
     null,
     null,
@@ -245,8 +242,17 @@ export default function App() {
     setActiveQuoteId(null)
     setActiveEditingSlot(null)
     setSlots([null, null, null])
+    setTailInput('')
+    setAircraftType('')
+    setRouteInput('')
+    setOperatorQuoteUsd(0)
     setPassThroughExtrasUsd(0)
-    setClientName('New Client')
+    setBrokerMarkupPercent(0)
+    setPassengerCount(1)
+    setSegmentCount(1)
+    setTaxesIncluded(false)
+    setClientName('')
+    setTripDate('')
     setRawEmail('')
     setParseNotes([])
     setEmailStatus('')
@@ -255,7 +261,6 @@ export default function App() {
   }
 
   const populatedCount = slots.filter(Boolean).length
-  const quickSampleButtons = sampleFleet.slice(0, 5)
   const resolvedBrokerName = brokerName.trim() || 'Charter Broker'
 
   const syncRouteTaxDefaults = (nextRoute: string) => {
@@ -270,7 +275,7 @@ export default function App() {
 
   const applyParsedEmail = (emailText: string, advanceToBuilder = false) => {
     if (!emailText.trim()) {
-      setEmailStatus('Paste an operator quote email first, or choose a sample above.')
+      setEmailStatus('Paste an operator quote email first to extract its details.')
       return
     }
     const parsed = parseOperatorEmail(emailText)
@@ -289,7 +294,7 @@ export default function App() {
     }
     setParseNotes(parsed.confidenceNotes)
     setEmailStatus(
-      `Examined quote: ${parsed.tailNumber} · ${parsed.aircraftType} · ${parsed.routeDisplay} (${formatUsd(parsed.basePriceUsd)})`
+      `Examined quote${parsed.tailNumber ? `: ${parsed.tailNumber}` : ''}${parsed.aircraftType ? ` · ${parsed.aircraftType}` : ''}${parsed.routeDisplay ? ` · ${parsed.routeDisplay}` : ''}${parsed.basePriceUsd > 0 ? ` (${formatUsd(parsed.basePriceUsd)})` : ''}`
     )
     if (advanceToBuilder) {
       setViewMode('workbench')
@@ -300,11 +305,6 @@ export default function App() {
     setRawEmail('')
     setParseNotes([])
     setEmailStatus('')
-  }
-
-  const handleLoadSample = (sampleText: string) => {
-    setRawEmail(sampleText)
-    setEmailStatus('Sample loaded — click "Examine Email & Continue" below.')
   }
 
   const routeFlag = detectInternationalRoute(routeInput)
@@ -409,84 +409,6 @@ export default function App() {
     }
   }
 
-  const handleLoadDemoProposal = () => {
-    const demoSpecs: Array<{
-      slotNumber: 1 | 2 | 3
-      operatingPart: OperatingPart
-      tierLabel: string
-      tailNumber: string
-      aircraftType: string
-      operatorQuoteUsd: number
-      passThroughExtrasUsd: number
-    }> = [
-      {
-        slotNumber: 1,
-        operatingPart: 'part_91',
-        tierLabel: 'Part 91 Dry-Lease / Owner Estimate',
-        tailNumber: 'N910FX',
-        aircraftType: 'Cessna Citation CJ4',
-        operatorQuoteUsd: 14200,
-        passThroughExtrasUsd: 450,
-      },
-      {
-        slotNumber: 2,
-        operatingPart: 'part_135',
-        tierLabel: 'Recommended Part 135 Light Jet',
-        tailNumber: 'N128BC',
-        aircraftType: 'Embraer Phenom 300E',
-        operatorQuoteUsd: 18400,
-        passThroughExtrasUsd: 650,
-      },
-      {
-        slotNumber: 3,
-        operatingPart: 'part_135',
-        tierLabel: 'Part 135 Super-Midsize Upgrade',
-        tailNumber: 'N350PB',
-        aircraftType: 'Bombardier Challenger 350',
-        operatorQuoteUsd: 26900,
-        passThroughExtrasUsd: 950,
-      },
-    ]
-
-    const populated = demoSpecs.map((spec) => {
-      const demoTaxes = calculate2026CharterTaxes({
-        operatingPart: spec.operatingPart,
-        operatorQuoteUsd: spec.operatorQuoteUsd,
-        passThroughExtrasUsd: spec.passThroughExtrasUsd,
-        operatorQuoteIncludesTax: false,
-        brokerMarkupPercent: spec.operatingPart === 'part_91' ? 0 : 8,
-        passengerCount: 6,
-        segmentCount: 1,
-        taxRegime: 'domestic_or_225_zone',
-        isRuralAirportExempt: false,
-        internationalArrivalsAndDepartures: 2,
-      })
-
-      return {
-        slotNumber: spec.slotNumber,
-        tierLabel: spec.tierLabel,
-        operatingPart: spec.operatingPart,
-        tailNumber: spec.tailNumber,
-        aircraftType: spec.aircraftType,
-        routeInput: 'KBCT -> KTEB',
-        operatorQuoteUsd: spec.operatorQuoteUsd,
-        passThroughExtrasUsd: spec.passThroughExtrasUsd,
-        taxesIncluded: false,
-        brokerMarkupPercent: spec.operatingPart === 'part_91' ? 0 : 8,
-        passengerCount: 6,
-        segmentCount: 1,
-        taxRegime: 'domestic_or_225_zone' as TripTaxRegime,
-        isRuralExempt: false,
-        intlDeparturesArrivals: 2,
-        taxBreakdown: demoTaxes,
-      }
-    })
-
-    setSlots(populated)
-    setActiveEditingSlot(null)
-    persistQuoteSnapshot(populated)
-  }
-
   const handleCopy = () => {
     navigator.clipboard.writeText(complianceResult.disclosureText)
     setCopied(true)
@@ -496,6 +418,9 @@ export default function App() {
   const handleCopyClientEmail = () => {
     const activeOptions = slots.filter(Boolean) as ProposalOption[]
     const deskTitle = brokerName.trim() || 'Strata Charter Desk'
+    const resolvedClient = clientName.trim() || 'Client'
+    const resolvedDate = tripDate.trim() || 'Upcoming Charter'
+
     const optionsToFormat: ProposalOption[] =
       activeOptions.length > 0
         ? activeOptions
@@ -504,9 +429,9 @@ export default function App() {
               slotNumber: 1,
               tierLabel: 'Charter Aircraft Option',
               operatingPart,
-              tailNumber: tailInput.trim().toUpperCase(),
-              aircraftType: aircraftType.trim(),
-              routeInput: routeInput.trim().toUpperCase(),
+              tailNumber: tailInput.trim().toUpperCase() || 'TBD',
+              aircraftType: aircraftType.trim() || 'Aircraft TBD',
+              routeInput: routeInput.trim().toUpperCase() || 'Route TBD',
               operatorQuoteUsd,
               passThroughExtrasUsd,
               taxesIncluded,
@@ -562,11 +487,11 @@ export default function App() {
     })
 
     const emailBody = [
-      `Subject: Private Charter Proposal — ${clientName} (${tripDate})`,
+      `Subject: Private Charter Proposal — ${resolvedClient} (${resolvedDate})`,
       '',
-      `Hello ${clientName},`,
+      `Hello ${resolvedClient},`,
       '',
-      `Please find your private aviation charter options below for ${tripDate}, prepared by ${deskTitle}:`,
+      `Please find your private aviation charter options below for ${resolvedDate}, prepared by ${deskTitle}:`,
       '',
       '------------------------------------------------------------',
       optionLines.join('\n\n------------------------------------------------------------\n'),
@@ -594,17 +519,14 @@ export default function App() {
       <WelcomePage
         totalAircraftCount={registryMeta.totalAircraftCount}
         onEnterWorkbench={() => setViewMode('intake')}
-        onOpenSampleProposal={() => {
-          handleLoadDemoProposal()
-          setViewMode('preview')
-        }}
+        onOpenSampleProposal={() => setViewMode('preview')}
       />
     )
   }
 
   return (
     <div className="min-h-screen bg-black print:bg-white text-zinc-100 print:text-zinc-950">
-      {/* Smooth Top Navigation Bar */}
+      {/* Top Navigation Bar */}
       <header className="print:hidden bg-black/95 border-b border-white/10 sticky top-0 z-20 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-6 sm:px-10 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div className="flex flex-wrap items-center gap-6">
@@ -752,6 +674,7 @@ export default function App() {
                   const activeOpts = item.slots.filter(Boolean) as ProposalOption[]
                   const tailsSummary = activeOpts
                     .map((o) => o.tailNumber)
+                    .filter(Boolean)
                     .join(' · ')
                   return (
                     <div
@@ -804,72 +727,60 @@ export default function App() {
       <main className="max-w-7xl mx-auto px-6 sm:px-10 py-10 sm:py-12 print:p-0">
         {viewMode === 'intake' ? (
           /* ==============================================================
-             PAGE 1: SEPARATE OPERATOR EMAIL INTAKE SCREEN
+             PAGE 1: CLEAN TWO-COLUMN OPERATOR EMAIL INTAKE (BLANK SLATE)
              ============================================================== */
-          <div className="view-transition max-w-3xl mx-auto">
-            <section className="bg-[#060608] border border-white/10 p-8 sm:p-10 space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 border-b border-white/10 pb-5">
-                <div className="space-y-1">
-                  <span className="text-xs text-zinc-500">
-                    Operator quote intake
+          <div className="view-transition grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
+            {/* Left 7 Cols: Blank Operator Email Paste Box */}
+            <section className="lg:col-span-7 bg-[#060608] border border-white/10 p-7 sm:p-9 flex flex-col justify-between space-y-6">
+              <div className="space-y-6">
+                <div className="border-b border-white/10 pb-5 space-y-1">
+                  <span className="font-mono text-xs text-zinc-500">
+                    01 · Operator quote intake
                   </span>
                   <h1 className="text-2xl font-medium tracking-[-0.025em] text-white">
                     Paste operator quote email
                   </h1>
                   <p className="text-xs sm:text-sm text-zinc-400">
-                    Paste a quote email from Avinode or an operator below, or load a sample to test.
+                    Paste a quote email from Avinode or a direct operator below to extract the tail number, aircraft, route, and base rate.
                   </p>
                 </div>
 
-                <div className="flex flex-wrap gap-2">
-                  {SAMPLE_OPERATOR_EMAILS.map((sample) => (
-                    <button
-                      key={sample.label}
-                      type="button"
-                      onClick={() => handleLoadSample(sample.text)}
-                      className="aero-btn text-xs px-3 py-1.5 bg-black hover:bg-white hover:text-black text-zinc-300 border border-white/15"
-                    >
-                      {sample.label}
-                    </button>
-                  ))}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs text-zinc-400">
+                      Operator message
+                    </label>
+                    {rawEmail.trim().length > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleClearEmail}
+                        className="text-xs text-red-400 hover:text-red-300 underline underline-offset-4"
+                      >
+                        Delete / Clear Email
+                      </button>
+                    )}
+                  </div>
+
+                  <textarea
+                    rows={9}
+                    value={rawEmail}
+                    onChange={(e) => {
+                      setRawEmail(e.target.value)
+                      if (emailStatus) setEmailStatus('')
+                    }}
+                    placeholder="Paste operator email text here..."
+                    className="w-full bg-black border border-white/15 p-4 text-sm leading-relaxed text-zinc-100 placeholder-zinc-600 focus:border-white focus:outline-none"
+                  />
                 </div>
+
+                {emailStatus && (
+                  <div className="bg-black border border-white/15 px-4 py-3 text-xs text-emerald-400">
+                    {emailStatus}
+                  </div>
+                )}
               </div>
 
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs text-zinc-400">
-                    Operator message
-                  </label>
-                  {rawEmail.trim().length > 0 && (
-                    <button
-                      type="button"
-                      onClick={handleClearEmail}
-                      className="text-xs text-red-400 hover:text-red-300 underline underline-offset-4"
-                    >
-                      Delete / Clear Email
-                    </button>
-                  )}
-                </div>
-
-                <textarea
-                  rows={8}
-                  value={rawEmail}
-                  onChange={(e) => {
-                    setRawEmail(e.target.value)
-                    if (emailStatus) setEmailStatus('')
-                  }}
-                  placeholder="Paste the operator quote email here (tail number, aircraft, route, and base price)..."
-                  className="w-full bg-black border border-white/15 p-4 text-sm leading-relaxed text-zinc-100 placeholder-zinc-600 focus:border-white focus:outline-none"
-                />
-              </div>
-
-              {emailStatus && (
-                <div className="bg-black border border-white/15 px-4 py-3 text-xs text-emerald-400">
-                  {emailStatus}
-                </div>
-              )}
-
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-2">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-4 border-t border-white/10">
                 <div className="flex items-center gap-3">
                   {rawEmail.trim().length > 0 && (
                     <button
@@ -885,7 +796,7 @@ export default function App() {
                     onClick={() => setViewMode('workbench')}
                     className="text-xs text-zinc-400 hover:text-white underline underline-offset-4"
                   >
-                    Skip & enter manually
+                    Skip &amp; enter manually
                   </button>
                 </div>
 
@@ -894,10 +805,60 @@ export default function App() {
                   onClick={() => applyParsedEmail(rawEmail, true)}
                   className="aero-btn px-6 py-3 bg-white hover:bg-transparent hover:text-white text-black border border-white text-xs font-medium"
                 >
-                  Examine Email & Continue →
+                  Examine Email &amp; Continue →
                 </button>
               </div>
             </section>
+
+            {/* Right 5 Cols: Framed Aviation Visual & Automated Extraction Checklist */}
+            <aside className="lg:col-span-5 bg-[#060608] border border-white/10 p-6 sm:p-7 flex flex-col justify-between space-y-5">
+              <div className="space-y-4">
+                <div className="flex items-center justify-between font-mono text-[11px] text-zinc-400">
+                  <span>DISPATCH PARSER // ENGINE</span>
+                  <span className="text-emerald-400">READY</span>
+                </div>
+
+                <div className="relative h-56 w-full border border-white/15 bg-black overflow-hidden">
+                  <img
+                    src={INTAKE_PANEL_IMAGE_URL}
+                    alt="Private jet wing cruising above dark clouds"
+                    className="h-full w-full object-cover object-center grayscale contrast-115 brightness-95"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/20"
+                  />
+                  <div className="absolute bottom-3 left-3.5 right-3.5 flex items-center justify-between font-mono text-[11px]">
+                    <span className="text-zinc-300">OPSPECS D085 LOOKUP</span>
+                    <span className="text-white">2026 IRS FET</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-black border border-white/15 p-5 space-y-3">
+                <div className="font-mono text-[11px] text-zinc-500">
+                  Automated fields extracted on scan
+                </div>
+                <div className="space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between border-b border-white/10 pb-2">
+                    <span className="text-zinc-400">Tail registration</span>
+                    <span className="font-mono text-white">N-Number / FAA check</span>
+                  </div>
+                  <div className="flex items-center justify-between border-b border-white/10 pb-2">
+                    <span className="text-zinc-400">Airframe model</span>
+                    <span className="font-mono text-white">Cabin class &amp; type</span>
+                  </div>
+                  <div className="flex items-center justify-between border-b border-white/10 pb-2">
+                    <span className="text-zinc-400">Routing &amp; legs</span>
+                    <span className="font-mono text-white">ICAO / 225-mi zone</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-zinc-400">Base charter rate</span>
+                    <span className="font-mono text-emerald-400">Filters insurance/FBO</span>
+                  </div>
+                </div>
+              </div>
+            </aside>
           </div>
         ) : viewMode === 'preview' ? (
           <div className="space-y-4">
@@ -925,7 +886,7 @@ export default function App() {
               tripDate={tripDate}
               slots={slots}
               onBackToEditor={() => setViewMode('workbench')}
-              onLoadDemoProposal={handleLoadDemoProposal}
+              onLoadDemoProposal={() => setViewMode('workbench')}
             />
           </div>
         ) : viewMode === 'compare' ? (
@@ -939,7 +900,7 @@ export default function App() {
                   Side-by-side comparison
                 </div>
                 <h1 className="mt-1 text-2xl font-medium tracking-[-0.025em] text-white">
-                  Compare aircraft options & prepare proposal
+                  Compare aircraft options &amp; prepare proposal
                 </h1>
               </div>
 
@@ -989,7 +950,7 @@ export default function App() {
               onLoadSlotToEditor={handleLoadSlotToEditor}
               onClearSlot={handleClearSlot}
               onUpdateTierLabel={handleUpdateTierLabel}
-              onLoadDemoProposal={handleLoadDemoProposal}
+              onLoadDemoProposal={() => setViewMode('workbench')}
               onOpenPreview={() => setViewMode('preview')}
             />
           </div>
@@ -1003,7 +964,7 @@ export default function App() {
                       Staff mode active · Ctrl+Shift+S to hide tab
                     </p>
                     <h2 className="mt-1 text-2xl font-medium tracking-[-0.025em] text-white">
-                      FAA Part 135 Fleet & Registry
+                      FAA Part 135 Fleet &amp; Registry
                     </h2>
                   </div>
                   <div className="flex items-center gap-3">
@@ -1060,7 +1021,7 @@ export default function App() {
           </StaffRegistryGate>
         ) : (
           /* ==============================================================
-             PAGE 2: LIVE MAP & QUOTE / COMPLIANCE WORKBENCH
+             PAGE 2: LIVE MAP & QUOTE / COMPLIANCE WORKBENCH (BLANK SLATE)
              ============================================================== */
           <div className="view-transition space-y-8">
             {parseNotes.length > 0 && (
@@ -1092,10 +1053,10 @@ export default function App() {
                   <div className="flex items-center justify-between">
                     <div>
                       <span className="text-xs text-zinc-500">
-                        Aircraft & tail verification
+                        Aircraft &amp; tail verification
                       </span>
                       <h2 className="text-lg font-medium text-white">
-                        Tail number & operating authority
+                        Tail number &amp; operating authority
                       </h2>
                     </div>
                     {activeEditingSlot && (
@@ -1114,8 +1075,8 @@ export default function App() {
                         type="text"
                         value={tailInput}
                         onChange={(e) => setTailInput(e.target.value)}
-                        placeholder="N128BC"
-                        className="w-full bg-black border border-white/30 px-4 py-2.5 font-mono text-base font-semibold uppercase text-white focus:border-white focus:outline-none"
+                        placeholder="Enter tail number (e.g. N123AB)"
+                        className="w-full bg-black border border-white/30 px-4 py-2.5 font-mono text-base font-semibold uppercase text-white placeholder-zinc-600 focus:border-white focus:outline-none"
                       />
                     </div>
 
@@ -1127,28 +1088,10 @@ export default function App() {
                         type="text"
                         value={aircraftType}
                         onChange={(e) => setAircraftType(e.target.value)}
-                        className="w-full bg-black border border-white/15 px-4 py-2.5 text-sm text-white focus:border-white focus:outline-none"
+                        placeholder="Enter aircraft model"
+                        className="w-full bg-black border border-white/15 px-4 py-2.5 text-sm text-white placeholder-zinc-600 focus:border-white focus:outline-none"
                       />
                     </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs text-zinc-500 mr-1">
-                      Sample tails:
-                    </span>
-                    {quickSampleButtons.map((plane) => (
-                      <button
-                        key={plane.tailNumber}
-                        type="button"
-                        onClick={() => {
-                          setTailInput(plane.tailNumber)
-                          setAircraftType(plane.aircraftType)
-                        }}
-                        className="aero-btn font-mono text-xs px-2.5 py-1 bg-black hover:bg-white hover:text-black text-zinc-300 border border-white/15"
-                      >
-                        {plane.tailNumber}
-                      </button>
-                    ))}
                   </div>
 
                   <div className="grid grid-cols-2 bg-black border border-white/15">
@@ -1182,7 +1125,7 @@ export default function App() {
                 {/* Route & Pricing */}
                 <div className="space-y-4">
                   <span className="block text-xs text-zinc-500">
-                    Route, quote & 2026 IRS taxes
+                    Route, quote &amp; 2026 IRS taxes
                   </span>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -1197,8 +1140,8 @@ export default function App() {
                           setRouteInput(e.target.value)
                           syncRouteTaxDefaults(e.target.value)
                         }}
-                        placeholder="KFXE -> KTEB"
-                        className="w-full bg-black border border-white/15 px-4 py-2.5 font-mono text-sm font-medium uppercase text-white focus:border-white focus:outline-none"
+                        placeholder="Origin -> Dest"
+                        className="w-full bg-black border border-white/15 px-4 py-2.5 font-mono text-sm font-medium uppercase text-white placeholder-zinc-600 focus:border-white focus:outline-none"
                       />
                     </div>
 
@@ -1211,9 +1154,10 @@ export default function App() {
                       <input
                         type="number"
                         min="0"
-                        value={operatorQuoteUsd}
+                        value={operatorQuoteUsd || ''}
                         onChange={(e) => setOperatorQuoteUsd(Number(e.target.value))}
-                        className="w-full bg-black border border-white/15 px-4 py-2.5 font-mono text-sm text-white focus:border-white focus:outline-none"
+                        placeholder="0"
+                        className="w-full bg-black border border-white/15 px-4 py-2.5 font-mono text-sm text-white placeholder-zinc-600 focus:border-white focus:outline-none"
                       />
                     </div>
 
@@ -1224,12 +1168,12 @@ export default function App() {
                       <input
                         type="number"
                         min="0"
-                        value={passThroughExtrasUsd}
+                        value={passThroughExtrasUsd || ''}
                         onChange={(e) =>
                           setPassThroughExtrasUsd(Number(e.target.value))
                         }
                         placeholder="0"
-                        className="w-full bg-black border border-white/15 px-4 py-2.5 font-mono text-sm text-white focus:border-white focus:outline-none"
+                        className="w-full bg-black border border-white/15 px-4 py-2.5 font-mono text-sm text-white placeholder-zinc-600 focus:border-white focus:outline-none"
                       />
                     </div>
                   </div>
@@ -1243,11 +1187,12 @@ export default function App() {
                         type="number"
                         step="0.5"
                         min="0"
-                        value={brokerMarkupPercent}
+                        value={brokerMarkupPercent || ''}
                         onChange={(e) =>
                           setBrokerMarkupPercent(Number(e.target.value))
                         }
-                        className="w-full bg-black border border-white/15 px-4 py-2.5 font-mono text-sm text-white focus:border-white focus:outline-none"
+                        placeholder="0"
+                        className="w-full bg-black border border-white/15 px-4 py-2.5 font-mono text-sm text-white placeholder-zinc-600 focus:border-white focus:outline-none"
                       />
                     </div>
 
@@ -1347,7 +1292,7 @@ export default function App() {
                 {/* Broker Identity */}
                 <div className="space-y-4">
                   <span className="block text-xs text-zinc-500">
-                    Broker desk & DOT role
+                    Broker desk &amp; DOT role
                   </span>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1359,7 +1304,7 @@ export default function App() {
                         type="text"
                         value={brokerName}
                         onChange={(e) => setBrokerName(e.target.value)}
-                        placeholder="Your name or charter desk"
+                        placeholder="Enter brokerage or desk name"
                         className="w-full bg-black border border-white/15 px-4 py-2.5 text-xs text-white placeholder-zinc-600 focus:border-white focus:outline-none"
                       />
                     </div>
@@ -1430,7 +1375,7 @@ export default function App() {
                     )}
                     {operatingPart === 'part_91' ? (
                       <div className="flex justify-between text-zinc-400">
-                        <span>Commercial FET & segment fees</span>
+                        <span>Commercial FET &amp; segment fees</span>
                         <span className="font-mono text-zinc-100">$0.00 (Exempt)</span>
                       </div>
                     ) : taxRegime === 'domestic_or_225_zone' ? (
@@ -1466,7 +1411,19 @@ export default function App() {
                 </div>
 
                 {/* FAA Part 135 Verification Badge */}
-                {operatingPart === 'part_91' ? (
+                {!tailInput.trim() ? (
+                  <div className="bg-black border border-white/15 p-5 space-y-1.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-medium text-zinc-300">
+                        FAA Part 135 OpSpecs Verification
+                      </span>
+                      <span className="font-mono text-zinc-500">Awaiting tail</span>
+                    </div>
+                    <p className="text-xs text-zinc-400 leading-relaxed">
+                      Enter a tail number or paste an operator quote email to verify active Part 135 commercial operating authority.
+                    </p>
+                  </div>
+                ) : operatingPart === 'part_91' ? (
                   <div className="bg-black border border-white/15 p-5 space-y-1.5">
                     <div className="flex items-center justify-between text-xs">
                       <span className="font-medium text-white">
@@ -1564,14 +1521,14 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => {
-                        if (populatedCount === 0) {
+                        if (populatedCount === 0 && tailInput.trim()) {
                           handleSaveToSlot(1)
                         }
                         setViewMode('compare')
                       }}
                       className="aero-btn py-2.5 px-3 bg-transparent hover:bg-white hover:text-black text-white border border-white/30 text-xs font-medium"
                     >
-                      Compare & Export →
+                      Compare &amp; Export →
                     </button>
                   </div>
                 </div>
