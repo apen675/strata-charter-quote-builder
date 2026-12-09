@@ -1,8 +1,5 @@
+import { useState } from 'react'
 import type { BrokerCapacity, ProposalOption } from '../types/charter'
-import {
-  analyzeRouteBriefing,
-  getAircraftCabinSpecs,
-} from '../utils/flightIntelligence'
 import { verifyAndBuildPart295Disclosure } from '../utils/part135Lookup'
 import StrataLogo from './StrataLogo'
 
@@ -13,7 +10,7 @@ interface ClientProposalSheetProps {
   brokerCapacity: BrokerCapacity
   hasCarrierRelationship: boolean
   carriesBrokerLiabilityInsurance: boolean
-  brokerLiabilityLimit: string
+  brokerLiabilityLimit?: string
   clientName: string
   tripDate: string
   slots: Array<ProposalOption | null>
@@ -42,293 +39,274 @@ export default function ClientProposalSheet({
   onBackToEditor,
   onLoadDemoProposal,
 }: ClientProposalSheetProps) {
-  const activeOptions = slots.filter(
-    (item): item is ProposalOption => item !== null
-  )
+  const [printHelpVisible, setPrintHelpVisible] = useState(false)
+  const populatedOptions = slots.filter(Boolean) as ProposalOption[]
 
-  const primaryOption = activeOptions[0]
-  const primaryBriefing = primaryOption
-    ? analyzeRouteBriefing(primaryOption.routeInput, primaryOption.aircraftType)
-    : null
+  const resolvedClient = clientName.trim() || 'Private Charter Client'
+  const resolvedTripDate = tripDate.trim() || 'Upcoming Charter'
+  const resolvedBroker = brokerName.trim() || 'Strata Charter Desk'
+
+  const primaryOption = populatedOptions[0]
+  const masterCompliance = verifyAndBuildPart295Disclosure({
+    tailNumber: primaryOption?.tailNumber || '',
+    operatingPart: primaryOption?.operatingPart || 'part_135',
+    brokerCompanyName: resolvedBroker,
+    brokerCapacity,
+    hasCarrierRelationship,
+    carriesBrokerLiabilityInsurance,
+    brokerLiabilityLimit,
+    quotedTotalUsd: primaryOption?.taxBreakdown.clientGrandTotalUsd || 0,
+    taxesIncluded: true,
+  })
+
+  const disclosureParagraphs: string[] = (masterCompliance.disclosureText || '')
+    .split('\n\n')
+    .filter(Boolean)
+
+  const handlePrintPdf = () => {
+    setPrintHelpVisible(true)
+    setTimeout(() => {
+      try {
+        window.print()
+      } catch {
+        setPrintHelpVisible(true)
+      }
+    }, 60)
+  }
+
+  if (populatedOptions.length === 0) {
+    return (
+      <section className="bg-black border border-white/15 p-8 sm:p-12 text-center space-y-5">
+        <span className="font-mono text-xs text-zinc-500">
+          Client PDF Proposal
+        </span>
+        <h2 className="text-xl font-medium text-white">
+          No aircraft options saved to this proposal yet
+        </h2>
+        <p className="text-xs sm:text-sm text-zinc-400 max-w-md mx-auto leading-relaxed">
+          Enter an aircraft in the Quote Builder and click{' '}
+          <span className="text-white font-medium">Option 01</span> (or{' '}
+          <span className="text-white font-medium">Compare &amp; Export</span>) to generate your printable client PDF dossier.
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+          <button
+            type="button"
+            onClick={onLoadDemoProposal}
+            className="aero-btn px-5 py-2.5 bg-white text-black text-xs font-medium hover:bg-transparent hover:text-white border border-white"
+          >
+            Go to Quote Builder →
+          </button>
+        </div>
+      </section>
+    )
+  }
 
   return (
-    <div className="space-y-6">
-      {/* Screen-Only Preview Toolbar */}
-      <div className="print:hidden flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[#111114] border border-white/[0.08] p-5">
+    <div className="space-y-4">
+      {/* Screen-Only Action Bar */}
+      <div className="print:hidden bg-black border border-white/15 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
             onClick={onBackToEditor}
-            className="aero-btn rounded-xl px-4 py-2 bg-[#18181D] hover:bg-[#222229] text-zinc-200 border border-white/10 text-xs font-medium"
+            className="aero-btn px-4 py-2 bg-black hover:bg-white hover:text-black text-zinc-300 border border-white/25 text-xs font-medium"
           >
             ← Back to Quote Builder
           </button>
-          <span className="text-xs text-zinc-400">
-            Client Proposal Preview ({activeOptions.length} of 3 aircraft options)
-          </span>
+
+          <div className="flex items-center gap-2">
+            <label className="text-xs text-zinc-400">Broker Contact:</label>
+            <input
+              type="text"
+              value={brokerContact}
+              onChange={(e) => onBrokerContactChange(e.target.value)}
+              placeholder="Phone or email for PDF footer"
+              className="bg-black border border-white/20 px-3 py-1.5 text-xs text-white placeholder-zinc-600 focus:border-white focus:outline-none w-52 sm:w-64"
+            />
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <input
-            type="text"
-            value={brokerContact}
-            onChange={(e) => onBrokerContactChange(e.target.value)}
-            placeholder="Your email or phone for client header..."
-            className="rounded-xl bg-[#09090B] border border-white/15 px-3.5 py-2 text-xs text-white placeholder-zinc-500 w-64 focus:border-zinc-400 focus:outline-none"
-          />
-          <button
-            type="button"
-            onClick={() => window.print()}
-            disabled={activeOptions.length === 0}
-            className="aero-btn rounded-xl px-4 py-2 bg-zinc-100 hover:bg-white disabled:bg-zinc-800 disabled:text-zinc-500 text-zinc-950 text-xs font-semibold"
-          >
-            Print / Save Client PDF
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={handlePrintPdf}
+          className="aero-btn px-6 py-2.5 bg-white hover:bg-transparent hover:text-white text-black border border-white text-xs font-medium"
+        >
+          Print / Save PDF ({populatedOptions.length} Option{populatedOptions.length > 1 ? 's' : ''})
+        </button>
       </div>
 
-      {/* White Paper Client Proposal Document */}
-      <article className="mx-auto max-w-5xl rounded-2xl bg-white text-zinc-900 shadow-2xl border border-zinc-200 p-8 sm:p-12 print:shadow-none print:border-0 print:rounded-none print:p-6">
-        {/* Letterhead Header */}
-        <header className="border-b-2 border-zinc-900 pb-6 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+      {printHelpVisible && (
+        <div className="print:hidden bg-black border border-white/20 px-4 py-3 text-xs text-zinc-300 flex flex-wrap items-center justify-between gap-2">
+          <span>
+            Tip: In the print window, choose <strong className="text-white">Save as PDF</strong> as your destination. If opened inside iMessage/WhatsApp, open this link in Safari or Chrome first.
+          </span>
+          <button
+            type="button"
+            onClick={() => setPrintHelpVisible(false)}
+            className="text-zinc-400 hover:text-white underline underline-offset-4"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* Printable Proposal Document */}
+      <article className="bg-black print:bg-white text-zinc-100 print:text-zinc-950 border border-white/15 print:border-zinc-300 p-7 sm:p-12 print:p-0 space-y-8">
+        {/* Document Masthead */}
+        <header className="border-b border-white/15 print:border-zinc-300 pb-6 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
           <div className="space-y-2">
-            <StrataLogo size="md" className="text-zinc-950" />
-            <p className="text-xs font-medium text-zinc-500">
-              {brokerName !== 'Strata'
-                ? `Prepared by ${brokerName} · Private Aviation Charter Briefing`
-                : 'Private Aviation Charter Briefing · 14 CFR Part 135 & Part 91'}
+            <div className="text-white print:text-zinc-950">
+              <StrataLogo size="md" />
+            </div>
+            <p className="font-mono text-[11px] uppercase tracking-wider text-zinc-400 print:text-zinc-600">
+              Private Aviation Charter Proposal &amp; Regulatory Disclosure
             </p>
           </div>
 
-          <div className="sm:text-right text-xs text-zinc-600 space-y-1">
-            {brokerContact.trim() && (
-              <p className="font-semibold text-zinc-900">{brokerContact}</p>
-            )}
-            <p>
-              Prepared for:{' '}
-              <span className="font-semibold text-zinc-900">
-                {clientName || 'Prospective Charterer'}
-              </span>
+          <div className="sm:text-right space-y-1 text-xs">
+            <p className="font-medium text-white print:text-zinc-950">
+              Prepared for: {resolvedClient}
             </p>
-            <p>
-              Target Date:{' '}
-              <span className="font-semibold text-zinc-900">{tripDate}</span>
+            <p className="font-mono text-zinc-400 print:text-zinc-700">
+              Travel Date: {resolvedTripDate}
+            </p>
+            <p className="text-zinc-400 print:text-zinc-700">
+              Prepared by: {resolvedBroker}
+              {brokerContact.trim() ? ` · ${brokerContact.trim()}` : ''}
             </p>
           </div>
         </header>
 
-        {/* Flight Route & Distance Briefing Strip */}
-        {primaryOption && primaryBriefing && (
-          <div className="mt-6 rounded-xl bg-zinc-50 border border-zinc-200 px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div>
-              <span className="block font-mono text-[10px] uppercase tracking-wider text-zinc-500">
-                Itinerary Briefing
-              </span>
-              <span className="text-sm font-semibold text-zinc-900">
-                {primaryBriefing.summaryLabel}
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-4 text-xs text-zinc-700 font-mono tabular-nums">
-              <span>{primaryOption.passengerCount} PAX</span>
-              {primaryBriefing.distanceNm && (
-                <span>· {primaryBriefing.distanceNm.toLocaleString()} NM</span>
-              )}
-              {primaryBriefing.estimatedFlightTime && (
-                <span>· EST. {primaryBriefing.estimatedFlightTime}</span>
-              )}
-            </div>
+        {/* Aircraft Options Grid */}
+        <section className="space-y-5">
+          <div className="flex items-center justify-between">
+            <h2 className="font-mono text-xs uppercase tracking-wider text-zinc-400 print:text-zinc-700">
+              Presented Aircraft Options ({populatedOptions.length})
+            </h2>
+            <span className="font-mono text-[11px] text-zinc-500 print:text-zinc-600">
+              2026 IRS FET &amp; 14 CFR Part 295 Compliant
+            </span>
           </div>
-        )}
 
-        {activeOptions.length === 0 ? (
-          <div className="py-16 text-center space-y-4">
-            <p className="text-sm font-medium text-zinc-700">
-              No aircraft options have been added to this proposal yet.
-            </p>
-            <p className="text-xs text-zinc-500 max-w-md mx-auto">
-              Return to the Quote Builder and click Option 01, 02, or 03 on your quotes, or load a sample 3-aircraft comparison below.
-            </p>
-            <button
-              type="button"
-              onClick={onLoadDemoProposal}
-              className="print:hidden aero-btn rounded-xl px-5 py-2.5 bg-zinc-950 hover:bg-zinc-800 text-white text-xs font-semibold"
-            >
-              Load Sample 3-Option Proposal
-            </button>
-          </div>
-        ) : (
-          <>
-            {/* Aircraft Comparison Grid */}
-            <section
-              className={`mt-8 grid grid-cols-1 gap-6 ${
-                activeOptions.length === 1
-                  ? 'md:grid-cols-1 max-w-xl'
-                  : activeOptions.length === 2
-                    ? 'md:grid-cols-2'
-                    : 'md:grid-cols-3'
-              }`}
-            >
-              {activeOptions.map((opt, idx) => {
-                const verification = verifyAndBuildPart295Disclosure({
-                  tailNumber: opt.tailNumber,
-                  operatingPart: opt.operatingPart,
-                  brokerCompanyName: brokerName,
-                  brokerCapacity,
-                  hasCarrierRelationship,
-                  carriesBrokerLiabilityInsurance,
-                  brokerLiabilityLimit,
-                  quotedTotalUsd: opt.taxBreakdown.clientGrandTotalUsd,
-                  taxesIncluded: true,
-                })
+          <div className="grid grid-cols-1 gap-5">
+            {populatedOptions.map((option, idx) => {
+              const verification = verifyAndBuildPart295Disclosure({
+                tailNumber: option.tailNumber,
+                operatingPart: option.operatingPart,
+                brokerCompanyName: resolvedBroker,
+                brokerCapacity,
+                hasCarrierRelationship,
+                carriesBrokerLiabilityInsurance,
+                brokerLiabilityLimit,
+                quotedTotalUsd: option.taxBreakdown.clientGrandTotalUsd,
+                taxesIncluded: true,
+              })
 
-                const cabin = getAircraftCabinSpecs(opt.aircraftType)
-                const legBriefing = analyzeRouteBriefing(
-                  opt.routeInput,
-                  opt.aircraftType
-                )
-                const isRecommended =
-                  activeOptions.length === 3 && idx === 1
-
-                return (
-                  <div
-                    key={opt.slotNumber}
-                    className={`rounded-xl border p-6 flex flex-col justify-between space-y-5 ${
-                      isRecommended
-                        ? 'border-zinc-900 ring-1 ring-zinc-900 bg-zinc-50/40'
-                        : 'border-zinc-200 bg-white'
-                    }`}
-                  >
-                    <div className="space-y-4">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-                          Option 0{opt.slotNumber}
+              return (
+                <div
+                  key={option.slotNumber}
+                  className="break-inside-avoid border border-white/15 print:border-zinc-300 bg-[#060608] print:bg-zinc-50 p-6 space-y-4"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 border-b border-white/10 print:border-zinc-200 pb-4">
+                    <div>
+                      <span className="font-mono text-[11px] uppercase tracking-wider text-zinc-400 print:text-zinc-600">
+                        Option 0{idx + 1} · {option.tierLabel}
+                      </span>
+                      <h3 className="mt-1 text-lg font-medium text-white print:text-zinc-950">
+                        {option.aircraftType || 'Charter Aircraft'}{' '}
+                        <span className="font-mono text-sm text-zinc-400 print:text-zinc-700">
+                          ({option.tailNumber || 'Tail TBD'})
                         </span>
-                        {isRecommended && (
-                          <span className="rounded-full bg-zinc-900 text-white text-[10px] font-semibold uppercase tracking-wider px-2.5 py-0.5">
-                            Recommended
-                          </span>
-                        )}
-                      </div>
-
-                      <div>
-                        <p className="text-xs font-medium text-zinc-500">
-                          {opt.tierLabel}
-                        </p>
-                        <h2 className="mt-0.5 text-lg font-bold text-zinc-950">
-                          {opt.aircraftType}
-                        </h2>
-                        <p className="mt-1 font-mono text-xs text-zinc-600">
-                          Tail {opt.tailNumber} · {opt.routeInput}
-                          {legBriefing.estimatedFlightTime
-                            ? ` · ~${legBriefing.estimatedFlightTime}`
-                            : ''}
-                        </p>
-                      </div>
-
-                      {/* Cabin Specifications Strip */}
-                      <div className="grid grid-cols-2 gap-2 rounded-lg bg-zinc-100/80 p-3 text-[11px]">
-                        <div>
-                          <span className="block text-zinc-500">Category</span>
-                          <span className="font-semibold text-zinc-900">
-                            {cabin.category}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="block text-zinc-500">Cabin Height</span>
-                          <span className="font-semibold text-zinc-900">
-                            {cabin.cabinHeightFt}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="block text-zinc-500">Max Seats</span>
-                          <span className="font-semibold text-zinc-900">
-                            Up to {cabin.maxPassengers} pax
-                          </span>
-                        </div>
-                        <div>
-                          <span className="block text-zinc-500">Nonstop Range</span>
-                          <span className="font-semibold text-zinc-900 font-mono tabular-nums">
-                            {cabin.rangeNm.toLocaleString()} nm
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* All-In Total */}
-                      <div className="border-t border-b border-zinc-200 py-4">
-                        <span className="block text-[11px] font-medium text-zinc-500">
-                          All-In Charter Investment
-                        </span>
-                        <span className="mt-1 block text-2xl font-bold tracking-tight text-zinc-950 tabular-nums">
-                          {formatUsd(opt.taxBreakdown.clientGrandTotalUsd)}
-                        </span>
-                        <span className="mt-0.5 block text-[11px] text-zinc-500">
-                          {opt.operatingPart === 'part_91'
-                            ? 'Part 91 Direct / Dry-Lease Estimate'
-                            : 'Includes 2026 Federal Excise & Segment Taxes'}
-                        </span>
-                      </div>
-
-                      {/* Itemized Breakdown */}
-                      <div className="space-y-1.5 text-xs text-zinc-600 tabular-nums">
-                        <div className="flex justify-between">
-                          <span>Aircraft &amp; Crew Charter</span>
-                          <span className="font-medium text-zinc-900">
-                            {formatUsd(
-                              opt.taxBreakdown.netOperatorBaseUsd +
-                                opt.taxBreakdown.brokerMarkupUsd
-                            )}
-                          </span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span>2026 US Federal Aviation Taxes</span>
-                          <span className="font-medium text-zinc-900">
-                            {formatUsd(opt.taxBreakdown.totalIrsTaxesUsd)}
-                          </span>
-                        </div>
-                      </div>
+                      </h3>
+                      <p className="mt-0.5 font-mono text-xs text-zinc-400 print:text-zinc-700">
+                        Routing: {option.routeInput || 'TBD'} ·{' '}
+                        {option.passengerCount} Passengers · {option.segmentCount}{' '}
+                        Leg{option.segmentCount > 1 ? 's' : ''}
+                      </p>
                     </div>
 
-                    {/* Direct Air Carrier Operational Control Box */}
-                    <div className="rounded-lg bg-zinc-50 border border-zinc-200 p-3 text-[11px] space-y-1">
-                      <span className="block font-semibold text-zinc-900">
-                        {opt.operatingPart === 'part_91'
-                          ? '14 CFR Part 91 Operational Control'
-                          : 'Direct Air Carrier (14 CFR Part 135)'}
+                    <div className="sm:text-right">
+                      <span className="block font-mono text-[11px] text-zinc-400 print:text-zinc-600">
+                        All-In Client Total
                       </span>
-                      <span className="block text-zinc-700">
-                        {verification.aircraft?.carrierLegalName ||
-                          'Verified FAA Part 135 Air Carrier'}
+                      <span className="font-mono text-2xl font-semibold text-white print:text-zinc-950">
+                        {formatUsd(option.taxBreakdown.clientGrandTotalUsd)}
                       </span>
-                      {verification.aircraft?.certificateDesignator && (
-                        <span className="block font-mono text-[10px] text-zinc-500">
-                          FAA Cert #{verification.aircraft.certificateDesignator} ·{' '}
-                          {verification.aircraft.safetyRating}
-                        </span>
-                      )}
                     </div>
                   </div>
-                )
-              })}
-            </section>
 
-            {/* Mandatory 14 CFR Part 295 / Part 91 Regulatory Footer */}
-            <footer className="mt-10 border-t border-zinc-300 pt-6 space-y-2.5 text-[11px] leading-relaxed text-zinc-600">
-              <p className="font-semibold text-zinc-900 uppercase tracking-wider text-[10px]">
-                Mandatory Regulatory &amp; Operational Control Disclosures (14 CFR Part 295 / Part 91)
-              </p>
-              <p>
-                {brokerName} acts solely as an air charter broker arranging air transportation on behalf of the charterer and is not a direct air carrier. Operational control of each flight rests exclusively with the FAA-certificated Direct Air Carrier identified above (for 14 CFR Part 135 commercial options) or the aircraft owner/lessee (for 14 CFR Part 91 non-commercial options).
-              </p>
-              <p>
-                {carriesBrokerLiabilityInsurance
-                  ? `${brokerName} maintains non-owned aircraft charter broker liability coverage (${brokerLiabilityLimit}). `
-                  : ''}
-                All quotes are subject to aircraft availability, crew duty limits, FBO slot confirmation, and final charter contract execution.
-              </p>
-            </footer>
-          </>
-        )}
+                  {/* Direct Air Carrier & Pricing Breakdown */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                    <div className="space-y-1">
+                      <span className="block font-mono text-[11px] text-zinc-500 print:text-zinc-600">
+                        Direct Air Carrier &amp; Operating Authority
+                      </span>
+                      {option.operatingPart === 'part_91' ? (
+                        <p className="font-medium text-zinc-200 print:text-zinc-900">
+                          14 CFR Part 91 Non-Commercial (Owner / Dry Lease Operational Control)
+                        </p>
+                      ) : verification.aircraft ? (
+                        <>
+                          <p className="font-medium text-white print:text-zinc-950">
+                            {verification.aircraft.carrierLegalName}
+                          </p>
+                          <p className="font-mono text-zinc-400 print:text-zinc-700">
+                            FAA Part 135 Certificate #
+                            {verification.aircraft.certificateDesignator}
+                            {verification.aircraft.safetyRating
+                              ? ` · ${verification.aircraft.safetyRating}`
+                              : ''}
+                          </p>
+                        </>
+                      ) : (
+                        <p className="text-zinc-300 print:text-zinc-800">
+                          14 CFR Part 135 Direct Air Carrier (Certificate verification pending)
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="space-y-1 sm:border-l sm:border-white/10 sm:print:border-zinc-300 sm:pl-4">
+                      <div className="flex justify-between text-zinc-400 print:text-zinc-700">
+                        <span>Charter Subtotal</span>
+                        <span className="font-mono text-zinc-100 print:text-zinc-950">
+                          {formatUsd(option.taxBreakdown.taxableCharterSubtotalUsd)}
+                        </span>
+                      </div>
+                      {option.taxBreakdown.passThroughExtrasUsd > 0 && (
+                        <div className="flex justify-between text-zinc-400 print:text-zinc-700">
+                          <span>Pass-Through Catering / Handling</span>
+                          <span className="font-mono text-zinc-100 print:text-zinc-950">
+                            {formatUsd(option.taxBreakdown.passThroughExtrasUsd)}
+                          </span>
+                        </div>
+                      )}
+                      <div className="flex justify-between text-zinc-400 print:text-zinc-700">
+                        <span>
+                          {option.operatingPart === 'part_91'
+                            ? 'Commercial Federal Excise Tax'
+                            : '2026 IRS FET & Segment Fees'}
+                        </span>
+                        <span className="font-mono text-zinc-100 print:text-zinc-950">
+                          {formatUsd(option.taxBreakdown.totalIrsTaxesUsd)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </section>
+
+        {/* Mandatory 14 CFR Part 295 DOT Regulatory Disclosures */}
+        <footer className="break-inside-avoid border-t border-white/15 print:border-zinc-300 pt-6 space-y-2.5 text-[11px] leading-relaxed text-zinc-400 print:text-zinc-700">
+          <p className="font-mono uppercase tracking-wider text-zinc-300 print:text-zinc-900 font-medium">
+            Mandatory U.S. DOT Charter Broker Disclosures (14 CFR § 295.24)
+          </p>
+          {disclosureParagraphs.map((paragraph: string, idx: number) => (
+            <p key={idx}>{paragraph}</p>
+          ))}
+        </footer>
       </article>
     </div>
   )

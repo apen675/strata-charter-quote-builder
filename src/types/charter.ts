@@ -54,6 +54,7 @@ export interface ParsedOperatorQuote {
   basePriceUsd: number
   taxesIncluded: boolean
   passengerCount?: number | null
+  tripDate?: string | null
   confidenceNotes: string[]
 }
 

@@ -261,7 +261,7 @@ export function parseOperatorEmail(rawText: string): ParsedOperatorQuote {
     confidenceNotes.push(`Tail ${tailNumber}`)
   }
 
-  // 2. Extract Aircraft Type (check explicit Aircraft: line first, then known airframes, then FAA lookup)
+  // 2. Extract Aircraft Type
   let aircraftType = ''
   for (const entry of KNOWN_AIRFRAME_PATTERNS) {
     if (entry.pattern.test(cleanedText)) {
@@ -296,7 +296,7 @@ export function parseOperatorEmail(rawText: string): ParsedOperatorQuote {
     confidenceNotes.push(aircraftType)
   }
 
-  // 3. Extract Route Legs (strip parenthetical city notes like "(Teterboro, NJ)" first so "KTEB (Teterboro, NJ) -> KPBI" matches cleanly)
+  // 3. Extract Route Legs
   const routeLegs: string[] = []
   const textWithoutCityParens = cleanedText.replace(/\([^()]{2,40}\)/g, ' ')
 
@@ -325,7 +325,6 @@ export function parseOperatorEmail(rawText: string): ParsedOperatorQuote {
     }
   }
 
-  // Pattern B: Explicit "Route:" line containing any two valid ICAO/IATA airport codes
   if (routeLegs.length < 2) {
     const routeLineMatch = cleanedText.match(/^route\s*:\s*(.+)$/im)
     if (routeLineMatch) {
@@ -343,7 +342,6 @@ export function parseOperatorEmail(rawText: string): ParsedOperatorQuote {
     }
   }
 
-  // Pattern C: Separate "From / Departure / Origin" and "To / Arrival / Destination" lines
   if (routeLegs.length < 2) {
     const depMatch = cleanedText.match(
       /(?:from|dep(?:arture)?|origin)\s*:?\s*(?:[A-Za-z\s.-]{0,25}\()?([A-Z]{3,4})\)?/i
@@ -365,7 +363,6 @@ export function parseOperatorEmail(rawText: string): ParsedOperatorQuote {
     }
   }
 
-  // Pattern D: Fallback to any two valid ICAO codes appearing in the email
   if (routeLegs.length < 2) {
     const icaoTokens = cleanedText.match(/\b[KMT][A-Z]{3}\b/g) || []
     const uniqueIcao: string[] = []
@@ -385,7 +382,7 @@ export function parseOperatorEmail(rawText: string): ParsedOperatorQuote {
     confidenceNotes.push(`Route ${routeDisplay}`)
   }
 
-  // 4. Extract Base Price (handles "Base Rate: $32,000", "$18.5k", "32,000 USD", etc.)
+  // 4. Extract Base Price
   const lines = cleanedText.split(/\r?\n/)
   let basePriceUsd = 0
 
@@ -435,7 +432,7 @@ export function parseOperatorEmail(rawText: string): ParsedOperatorQuote {
       cleanedText
     )
 
-  // 6. Extract Passenger Count (handles both "6 passengers" and "Passengers: 6")
+  // 6. Extract Passenger Count
   const paxBeforeMatch = cleanedText.match(
     /\b([1-9]|1[0-9])\s*(?:pax|passengers?|guests?)\b/i
   )
@@ -448,6 +445,25 @@ export function parseOperatorEmail(rawText: string): ParsedOperatorQuote {
       ? Number(paxAfterMatch[1])
       : null
 
+  // 7. Extract Trip Date (handles "Date: January 20, 2027", "Travel Date: 01/20/2027", etc.)
+  let tripDate: string | null = null
+  const labeledDateMatch = cleanedText.match(
+    /^(?:trip\s*|travel\s*|flight\s*|departure\s*)?date\s*:\s*([^\r\n]+)$/im
+  )
+  if (labeledDateMatch) {
+    tripDate = labeledDateMatch[1].trim()
+  } else {
+    const monthDateMatch = cleanedText.match(
+      /\b((?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2},?\s+20\d{2})\b/i
+    )
+    if (monthDateMatch) {
+      tripDate = monthDateMatch[1].trim()
+    }
+  }
+  if (tripDate) {
+    confidenceNotes.push(`Date ${tripDate}`)
+  }
+
   return {
     rawText: cleanedText,
     tailNumber,
@@ -457,6 +473,7 @@ export function parseOperatorEmail(rawText: string): ParsedOperatorQuote {
     basePriceUsd,
     taxesIncluded,
     passengerCount,
+    tripDate,
     confidenceNotes,
   }
 }

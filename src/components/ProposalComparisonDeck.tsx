@@ -190,7 +190,7 @@ export default function ProposalComparisonDeck({
                 onClick={handleClearAllSlots}
                 className="aero-btn text-xs font-medium px-3.5 py-2 bg-black hover:bg-red-500/15 text-zinc-400 hover:text-red-300 border border-white/15 hover:border-red-500/40"
               >
-                Delete All Options
+                Clear All
               </button>
             </>
           )}
@@ -270,7 +270,7 @@ export default function ProposalComparisonDeck({
               }`}
             >
               <div className="space-y-4">
-                {/* Top Slot Header with Prominent Delete Button */}
+                {/* Top Slot Header with Single Trash Can Icon */}
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-xs text-zinc-400">
                     Option 0{slotNum}
@@ -279,10 +279,26 @@ export default function ProposalComparisonDeck({
                   <button
                     type="button"
                     onClick={() => onClearSlot(slotNum)}
+                    aria-label={`Delete Option 0${slotNum}`}
                     title={`Delete Option 0${slotNum}`}
-                    className="aero-btn px-2.5 py-1 bg-black hover:bg-red-500/20 text-red-400 hover:text-red-300 border border-red-500/35 hover:border-red-500/60 text-[11px] font-medium"
+                    className="p-1.5 text-zinc-500 hover:text-red-400 hover:bg-red-500/10 border border-transparent hover:border-red-500/30 transition-colors"
                   >
-                    Delete Jet
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.75"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="w-4 h-4"
+                    >
+                      <path d="M3 6h18" />
+                      <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                      <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                      <line x1="10" x2="10" y1="11" y2="17" />
+                      <line x1="14" x2="14" y1="11" y2="17" />
+                    </svg>
                   </button>
                 </div>
 
@@ -385,21 +401,14 @@ export default function ProposalComparisonDeck({
                 </div>
               </div>
 
-              {/* Card Footer Actions */}
-              <div className="pt-3 border-t border-white/10 flex items-center gap-2">
+              {/* Card Footer Action */}
+              <div className="pt-3 border-t border-white/10">
                 <button
                   type="button"
                   onClick={() => onLoadSlotToEditor(option)}
-                  className="aero-btn flex-1 text-xs font-medium py-2 px-3 bg-white hover:bg-transparent hover:text-white text-black border border-white"
+                  className="aero-btn w-full text-xs font-medium py-2 px-3 bg-white hover:bg-transparent hover:text-white text-black border border-white"
                 >
                   Edit in Quote Builder
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onClearSlot(slotNum)}
-                  className="aero-btn text-xs font-medium py-2 px-3 bg-black hover:bg-red-500/20 text-red-400 hover:text-red-300 border border-red-500/35 hover:border-red-500/60"
-                >
-                  Delete
                 </button>
               </div>
             </div>
