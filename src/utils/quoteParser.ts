@@ -6,42 +6,66 @@ const KNOWN_AIRFRAME_PATTERNS: Array<{ pattern: RegExp; label: string }> = [
   { pattern: /\b(PHENOM\s*100E?V?)\b/i, label: 'Embraer Phenom 100EV' },
   { pattern: /\b(PRAETOR\s*600)\b/i, label: 'Embraer Praetor 600' },
   { pattern: /\b(PRAETOR\s*500)\b/i, label: 'Embraer Praetor 500' },
+  { pattern: /\b(LEGACY\s*450)\b/i, label: 'Embraer Legacy 450' },
   { pattern: /\b(LEGACY\s*500)\b/i, label: 'Embraer Legacy 500' },
   { pattern: /\b(LEGACY\s*600)\b/i, label: 'Embraer Legacy 600' },
-  { pattern: /\b(CHALLENGER\s*3500?)\b/i, label: 'Bombardier Challenger 350' },
+  { pattern: /\b(LEGACY\s*650E?)\b/i, label: 'Embraer Legacy 650' },
+  { pattern: /\b(CHALLENGER\s*3500)\b/i, label: 'Bombardier Challenger 3500' },
+  { pattern: /\b(CHALLENGER\s*350)\b/i, label: 'Bombardier Challenger 350' },
   { pattern: /\b(CHALLENGER\s*300)\b/i, label: 'Bombardier Challenger 300' },
+  { pattern: /\b(CHALLENGER\s*601)\b/i, label: 'Bombardier Challenger 601' },
   { pattern: /\b(CHALLENGER\s*604)\b/i, label: 'Bombardier Challenger 604' },
   { pattern: /\b(CHALLENGER\s*605)\b/i, label: 'Bombardier Challenger 605' },
   { pattern: /\b(CHALLENGER\s*650)\b/i, label: 'Bombardier Challenger 650' },
+  { pattern: /\b(GLOBAL\s*5000)\b/i, label: 'Bombardier Global 5000' },
+  { pattern: /\b(GLOBAL\s*5500)\b/i, label: 'Bombardier Global 5500' },
   { pattern: /\b(GLOBAL\s*6000)\b/i, label: 'Bombardier Global 6000' },
+  { pattern: /\b(GLOBAL\s*6500)\b/i, label: 'Bombardier Global 6500' },
   { pattern: /\b(GLOBAL\s*7500)\b/i, label: 'Bombardier Global 7500' },
-  { pattern: /\b(LEARJET\s*75)\b/i, label: 'Bombardier Learjet 75' },
-  { pattern: /\b(LEARJET\s*60X?R?)\b/i, label: 'Bombardier Learjet 60XR' },
+  { pattern: /\b(LEARJET\s*75|LEAR\s*75)\b/i, label: 'Bombardier Learjet 75' },
+  { pattern: /\b(LEARJET\s*60X?R?|LEAR\s*60X?R?)\b/i, label: 'Bombardier Learjet 60XR' },
+  { pattern: /\b(LEARJET\s*45X?R?|LEAR\s*45X?R?)\b/i, label: 'Bombardier Learjet 45XR' },
   { pattern: /\b(CITATION\s*XLS\+?)\b/i, label: 'Cessna Citation XLS+' },
+  { pattern: /\b(CITATION\s*EXCEL)\b/i, label: 'Cessna Citation Excel' },
   { pattern: /\b(CITATION\s*X\+?)\b/i, label: 'Cessna Citation X' },
   { pattern: /\b(CITATION\s*CJ4)\b/i, label: 'Cessna Citation CJ4' },
   { pattern: /\b(CITATION\s*CJ3\+?)\b/i, label: 'Cessna Citation CJ3+' },
   { pattern: /\b(CITATION\s*CJ2\+?)\b/i, label: 'Cessna Citation CJ2+' },
+  { pattern: /\b(CITATION\s*CJ1\+?)\b/i, label: 'Cessna Citation CJ1+' },
+  { pattern: /\b(CITATION\s*MUSTANG)\b/i, label: 'Cessna Citation Mustang' },
+  { pattern: /\b(CITATION\s*M2)\b/i, label: 'Cessna Citation M2' },
   { pattern: /\b(CITATION\s*LATITUDE)\b/i, label: 'Cessna Citation Latitude' },
   { pattern: /\b(CITATION\s*LONGITUDE)\b/i, label: 'Cessna Citation Longitude' },
   { pattern: /\b(CITATION\s*SOVEREIGN\+?)\b/i, label: 'Cessna Citation Sovereign' },
+  { pattern: /\b(CITATION\s*ULTRA)\b/i, label: 'Cessna Citation Ultra' },
+  { pattern: /\b(CITATION\s*ENCORE\+?)\b/i, label: 'Cessna Citation Encore+' },
+  { pattern: /\b(BEECHJET\s*400A?|400XP)\b/i, label: 'Beechjet 400A / Hawker 400XP' },
   { pattern: /\b(HAWKER\s*800XP)\b/i, label: 'Hawker 800XP' },
+  { pattern: /\b(HAWKER\s*850XP)\b/i, label: 'Hawker 850XP' },
   { pattern: /\b(HAWKER\s*900XP)\b/i, label: 'Hawker 900XP' },
   { pattern: /\b(HAWKER\s*400XP)\b/i, label: 'Hawker 400XP' },
-  { pattern: /\b(GULFSTREAM\s*G650E?R?)\b/i, label: 'Gulfstream G650ER' },
-  { pattern: /\b(GULFSTREAM\s*G550)\b/i, label: 'Gulfstream G550' },
-  { pattern: /\b(GULFSTREAM\s*G450)\b/i, label: 'Gulfstream G450' },
-  { pattern: /\b(GULFSTREAM\s*G280)\b/i, label: 'Gulfstream G280' },
-  { pattern: /\b(GULFSTREAM\s*G200)\b/i, label: 'Gulfstream G200' },
-  { pattern: /\b(GULFSTREAM\s*GIV-?SP|G4)\b/i, label: 'Gulfstream GIV-SP' },
+  { pattern: /\b(GULFSTREAM\s*G700)\b/i, label: 'Gulfstream G700' },
+  { pattern: /\b(GULFSTREAM\s*G650E?R?|G650E?R?)\b/i, label: 'Gulfstream G650ER' },
+  { pattern: /\b(GULFSTREAM\s*G550|G550)\b/i, label: 'Gulfstream G550' },
+  { pattern: /\b(GULFSTREAM\s*G500|G500)\b/i, label: 'Gulfstream G500' },
+  { pattern: /\b(GULFSTREAM\s*G450|G450)\b/i, label: 'Gulfstream G450' },
+  { pattern: /\b(GULFSTREAM\s*G280|G280)\b/i, label: 'Gulfstream G280' },
+  { pattern: /\b(GULFSTREAM\s*G200|G200)\b/i, label: 'Gulfstream G200' },
+  { pattern: /\b(GULFSTREAM\s*G150|G150)\b/i, label: 'Gulfstream G150' },
+  { pattern: /\b(GULFSTREAM\s*GIV-?SP|G4-?SP|GIV)\b/i, label: 'Gulfstream GIV-SP' },
+  { pattern: /\b(GULFSTREAM\s*GV|G5)\b/i, label: 'Gulfstream GV' },
   { pattern: /\b(FALCON\s*2000L?X?S?)\b/i, label: 'Dassault Falcon 2000LXS' },
-  { pattern: /\b(FALCON\s*900L?X?)\b/i, label: 'Dassault Falcon 900LX' },
+  { pattern: /\b(FALCON\s*900L?X?E?X?)\b/i, label: 'Dassault Falcon 900LX' },
+  { pattern: /\b(FALCON\s*50E?X?)\b/i, label: 'Dassault Falcon 50EX' },
   { pattern: /\b(FALCON\s*7X)\b/i, label: 'Dassault Falcon 7X' },
   { pattern: /\b(FALCON\s*8X)\b/i, label: 'Dassault Falcon 8X' },
-  { pattern: /\b(KING\s*AIR\s*350i?)\b/i, label: 'Beechcraft King Air 350i' },
-  { pattern: /\b(KING\s*AIR\s*250)\b/i, label: 'Beechcraft King Air 250' },
+  { pattern: /\b(KING\s*AIR\s*350i?|B350)\b/i, label: 'Beechcraft King Air 350i' },
+  { pattern: /\b(KING\s*AIR\s*250|B200)\b/i, label: 'Beechcraft King Air 250' },
   { pattern: /\b(PILATUS\s*PC-?12|PC-?12)\b/i, label: 'Pilatus PC-12 NGX' },
   { pattern: /\b(PILATUS\s*PC-?24|PC-?24)\b/i, label: 'Pilatus PC-24' },
+  { pattern: /\b(HONDA\s*JET|HONDAJET|HA-?420)\b/i, label: 'HondaJet Elite' },
+  { pattern: /\b(TBM\s*9[0-9]{2}|TBM\s*850)\b/i, label: 'Daher TBM 940' },
+  { pattern: /\b(CARAVAN|C208B?)\b/i, label: 'Cessna Grand Caravan EX' },
 ]
 
 const NON_AIRPORT_WORDS = new Set([
@@ -73,7 +97,154 @@ const NON_AIRPORT_WORDS = new Set([
   'FET',
   'TAX',
   'PAX',
+  'EST',
+  'JET',
+  'AIR',
+  'FLY',
+  'VIA',
+  'ALL',
+  'INC',
+  'NET',
+  'DUE',
+  'DAY',
+  'HRS',
+  'MIN',
+  'ETA',
+  'ETD',
+  'UTC',
+  'EST',
+  'EDT',
+  'PST',
+  'PDT',
+  'CST',
+  'CDT',
+  'FAA',
+  'DOT',
+  'FBO',
+  'VIP',
+  'TBD',
+  'TBA',
+  'ASAP',
+  'AVINODE',
+  'QUOTE',
+  'CHARTER',
+  'FLIGHT',
+  'TOTAL',
+  'PRICE',
+  'AIRCRAFT',
 ])
+
+// Common 3-letter US/Bahamas IATA airport codes mapped to 4-letter ICAO so the map plots accurately
+const IATA_TO_ICAO: Record<string, string> = {
+  OPF: 'KOPF',
+  FXE: 'KFXE',
+  MIA: 'KMIA',
+  FLL: 'KFLL',
+  PBI: 'KPBI',
+  BCT: 'KBCT',
+  HWO: 'KHWO',
+  APF: 'KAPF',
+  RSW: 'KRSW',
+  EYW: 'KEYW',
+  TPA: 'KTPA',
+  MCO: 'KMCO',
+  ORL: 'KORL',
+  JAX: 'KJAX',
+  SRQ: 'KSRQ',
+  TEB: 'KTEB',
+  HPN: 'KHPN',
+  FRG: 'KFRG',
+  ISP: 'KISP',
+  EWR: 'KEWR',
+  JFK: 'KJFK',
+  LGA: 'KLGA',
+  MMU: 'KMMU',
+  BED: 'KBED',
+  BOS: 'KBOS',
+  ACK: 'KACK',
+  MVY: 'KMVY',
+  HYA: 'KHYA',
+  IAD: 'KIAD',
+  DCA: 'KDCA',
+  BWI: 'KBWI',
+  PHL: 'KPHL',
+  ATL: 'KATL',
+  PDK: 'KPDK',
+  FTY: 'KFTY',
+  CLT: 'KCLT',
+  BNA: 'KBNA',
+  ORD: 'KORD',
+  MDW: 'KMDW',
+  PWK: 'KPWK',
+  DPA: 'KDPA',
+  DAL: 'KDAL',
+  DFW: 'KDFW',
+  ADS: 'KADS',
+  HOU: 'KHOU',
+  IAH: 'KIAH',
+  AUS: 'KAUS',
+  SAT: 'KSAT',
+  DEN: 'KDEN',
+  APA: 'KAPA',
+  BJC: 'KBJC',
+  ASE: 'KASE',
+  EGE: 'KEGE',
+  RIL: 'KRIL',
+  JAC: 'KJAC',
+  SUN: 'KSUN',
+  SLC: 'KSLC',
+  PHX: 'KPHX',
+  SDL: 'KSDL',
+  LAS: 'KLAS',
+  HND: 'KHND',
+  VNY: 'KVNY',
+  BUR: 'KBUR',
+  LAX: 'KLAX',
+  SNA: 'KSNA',
+  SAN: 'KSAN',
+  CRQ: 'KCRQ',
+  PSP: 'KPSP',
+  TRM: 'KTRM',
+  SFO: 'KSFO',
+  OAK: 'KOAK',
+  SJC: 'KSJC',
+  MRY: 'KMRY',
+  SEA: 'KSEA',
+  BFI: 'KBFI',
+  NAS: 'MYNN',
+  FPO: 'MYGF',
+  ELH: 'MYEH',
+  GHB: 'MYEM',
+  MHH: 'MYAM',
+  TCB: 'MYAT',
+  GGT: 'MYEF',
+  BIM: 'MYBS',
+  SXM: 'TNCM',
+  STT: 'TIST',
+  SJU: 'TJSJ',
+  CUN: 'MMUN',
+  SJD: 'MMSD',
+  PVR: 'MMPR',
+}
+
+function normalizeAirportCode(rawCode: string): string {
+  const upper = rawCode.trim().toUpperCase()
+  if (upper.length === 4) return upper
+  if (upper.length === 3 && IATA_TO_ICAO[upper]) {
+    return IATA_TO_ICAO[upper]
+  }
+  return upper
+}
+
+function parseShorthandAmount(rawStr: string): number {
+  const cleaned = rawStr.replace(/[$,\s]/g, '').toLowerCase()
+  if (cleaned.endsWith('k')) {
+    const num = parseFloat(cleaned.slice(0, -1))
+    return Number.isFinite(num) ? Math.round(num * 1000) : 0
+  }
+  const num = parseFloat(cleaned)
+  return Number.isFinite(num) ? num : 0
+}
 
 export function parseOperatorEmail(rawText: string): ParsedOperatorQuote {
   const confidenceNotes: string[] = []
@@ -115,23 +286,71 @@ export function parseOperatorEmail(rawText: string): ParsedOperatorQuote {
     confidenceNotes.push(aircraftType)
   }
 
-  // 3. Extract Route Legs
-  const routeChainMatch = cleanedText.match(
-    /\b([A-Z]{3,4})\s*(?:->|→|–|—|-|to)\s*([A-Z]{3,4})(?:\s*(?:->|→|–|—|-|to)\s*([A-Z]{3,4}))?/i
-  )
-
+  // 3. Extract Route Legs (handles ->, /, -, to, parenthetical ICAO/IATA, or separate Departure/Arrival lines)
   const routeLegs: string[] = []
-  if (routeChainMatch) {
-    const candidates = [
-      routeChainMatch[1],
-      routeChainMatch[2],
-      routeChainMatch[3],
+
+  // Pattern A: Explicit chain like "KOPF - KTEB", "OPF / TEB", "KOPF -> KTEB -> KOPF", "Opa Locka (KOPF) to Teterboro (KTEB)"
+  const chainRegex =
+    /(?:\(([A-Z]{3,4})\)|\b([A-Z]{3,4})\b)\s*(?:->|→|–|—|-|\/|\bto\b)\s*(?:\(([A-Z]{3,4})\)|\b([A-Z]{3,4})\b)(?:\s*(?:->|→|–|—|-|\/|\bto\b)\s*(?:\(([A-Z]{3,4})\)|\b([A-Z]{3,4})\b))?/gi
+
+  let chainMatch: RegExpExecArray | null
+  while ((chainMatch = chainRegex.exec(cleanedText)) !== null) {
+    const rawCandidates = [
+      chainMatch[1] || chainMatch[2],
+      chainMatch[3] || chainMatch[4],
+      chainMatch[5] || chainMatch[6],
     ].filter(Boolean)
-    for (const code of candidates) {
-      const upper = code.toUpperCase()
-      if (!NON_AIRPORT_WORDS.has(upper)) {
-        routeLegs.push(upper)
+
+    const validCodes = rawCandidates
+      .map((c) => c.toUpperCase())
+      .filter(
+        (c) =>
+          !NON_AIRPORT_WORDS.has(c) &&
+          (c.length === 4 || Boolean(IATA_TO_ICAO[c]))
+      )
+
+    if (validCodes.length >= 2) {
+      for (const code of validCodes) {
+        routeLegs.push(normalizeAirportCode(code))
       }
+      break
+    }
+  }
+
+  // Pattern B: Separate "From / Departure / Origin" and "To / Arrival / Destination" lines
+  if (routeLegs.length < 2) {
+    const depMatch = cleanedText.match(
+      /(?:from|dep(?:arture)?|origin)\s*:?\s*(?:[A-Za-z\s.-]{0,25}\()?([A-Z]{3,4})\)?/i
+    )
+    const arrMatch = cleanedText.match(
+      /(?:to|arr(?:ival)?|dest(?:ination)?)\s*:?\s*(?:[A-Za-z\s.-]{0,25}\()?([A-Z]{3,4})\)?/i
+    )
+    if (depMatch && arrMatch) {
+      const dep = depMatch[1].toUpperCase()
+      const arr = arrMatch[1].toUpperCase()
+      if (
+        !NON_AIRPORT_WORDS.has(dep) &&
+        !NON_AIRPORT_WORDS.has(arr) &&
+        (dep.length === 4 || Boolean(IATA_TO_ICAO[dep])) &&
+        (arr.length === 4 || Boolean(IATA_TO_ICAO[arr]))
+      ) {
+        routeLegs.push(normalizeAirportCode(dep), normalizeAirportCode(arr))
+      }
+    }
+  }
+
+  // Pattern C: Any two valid ICAO codes (e.g., KOPF, MYNN, TNCM) appearing in the email
+  if (routeLegs.length < 2) {
+    const icaoTokens = cleanedText.match(/\b[KMT][A-Z]{3}\b/g) || []
+    const uniqueIcao: string[] = []
+    for (const token of icaoTokens) {
+      const up = token.toUpperCase()
+      if (!NON_AIRPORT_WORDS.has(up) && uniqueIcao[uniqueIcao.length - 1] !== up) {
+        uniqueIcao.push(up)
+      }
+    }
+    if (uniqueIcao.length >= 2) {
+      routeLegs.push(...uniqueIcao.slice(0, 4))
     }
   }
 
@@ -140,28 +359,37 @@ export function parseOperatorEmail(rawText: string): ParsedOperatorQuote {
     confidenceNotes.push(`Route ${routeDisplay}`)
   }
 
-  // 4. Extract Base Price (prioritize labeled charter rate lines, ignore insurance/FBO)
+  // 4. Extract Base Price (handles $18,500, $18.5k, 18500 USD, or standalone dollar figures)
   const lines = cleanedText.split(/\r?\n/)
   let basePriceUsd = 0
 
   for (const line of lines) {
-    if (/insurance|liability|coverage|fbo|handling|de-?ice/i.test(line)) {
+    if (/insurance|liability|coverage|fbo|handling|de-?ice|catering/i.test(line)) {
       continue
     }
     const labeledPrice = line.match(
-      /(?:base|charter|quote|rate|total|price|trip|flight)[^\d$]{0,20}\$?\s*([1-9]\d{2,3}(?:,\d{3})+(?:\.\d{1,2})?|[1-9]\d{3,5}(?:\.\d{1,2})?)/i
+      /(?:base|charter|quote|rate|total|price|trip|flight|amount|cost)[^\d$]{0,25}(\$?\s*[1-9]\d{0,2}(?:,\d{3})+(?:\.\d{1,2})?|\$?\s*[1-9]\d{3,5}(?:\.\d{1,2})?|\$?\s*[1-9]\d{0,2}(?:\.\d+)?k)\b/i
     )
     if (labeledPrice) {
-      basePriceUsd = Number(labeledPrice[1].replace(/,/g, ''))
-      break
+      const parsedVal = parseShorthandAmount(labeledPrice[1])
+      if (parsedVal >= 1000 && parsedVal <= 1000000) {
+        basePriceUsd = parsedVal
+        break
+      }
     }
   }
 
   if (basePriceUsd === 0) {
-    const dollarMatches = [...cleanedText.matchAll(/\$\s*([1-9]\d{2,3}(?:,\d{3})+)/g)]
+    const dollarMatches = [
+      ...cleanedText.matchAll(
+        /(?:\$\s*([1-9]\d{0,2}(?:,\d{3})+(?:\.\d{1,2})?|[1-9]\d{3,5}(?:\.\d{1,2})?|[1-9]\d{0,2}(?:\.\d+)?k)|\b([1-9]\d{0,2}(?:,\d{3})+)\s*USD\b)/gi
+      ),
+    ]
     for (const m of dollarMatches) {
-      const val = Number(m[1].replace(/,/g, ''))
-      if (val >= 1500 && val <= 500000) {
+      const rawNum = m[1] || m[2]
+      if (!rawNum) continue
+      const val = parseShorthandAmount(rawNum)
+      if (val >= 1000 && val <= 1000000) {
         basePriceUsd = val
         break
       }
@@ -176,12 +404,15 @@ export function parseOperatorEmail(rawText: string): ParsedOperatorQuote {
   const taxesIncluded =
     /(?:taxes?\s*included|all[- ]in|inclusive\s*of\s*(?:fet|taxes?))/i.test(
       cleanedText
-    ) && !/(?:\+\s*(?:fet|taxes?)|plus\s*(?:fet|taxes?)|excludes?\s*(?:fet|taxes?))/i.test(
+    ) &&
+    !/(?:\+\s*(?:fet|taxes?)|plus\s*(?:fet|taxes?)|excludes?\s*(?:fet|taxes?))/i.test(
       cleanedText
     )
 
   // 6. Extract Passenger Count
-  const paxMatch = cleanedText.match(/\b([1-9]|1[0-9])\s*(?:pax|passengers?|guests?)\b/i)
+  const paxMatch = cleanedText.match(
+    /\b([1-9]|1[0-9])\s*(?:pax|passengers?|guests?)\b/i
+  )
   const passengerCount = paxMatch ? Number(paxMatch[1]) : null
 
   return {
