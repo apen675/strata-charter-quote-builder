@@ -3,6 +3,9 @@ import ClientProposalSheet from './components/ClientProposalSheet'
 import FaaRegistryBar from './components/FaaRegistryBar'
 import FleetSearchBar from './components/FleetSearchBar'
 import ProposalComparisonDeck from './components/ProposalComparisonDeck'
+import QuoteHistoryPage, {
+  type SavedQuoteRecord,
+} from './components/QuoteHistoryPage'
 import RouteMapCard from './components/RouteMapCard'
 import StaffRegistryGate, {
   useStaffTabVisibility,
@@ -36,7 +39,7 @@ const DEFAULT_TIER_LABELS: Record<1 | 2 | 3, string> = {
 }
 
 const QUOTE_HISTORY_STORAGE_KEY = 'strata_saved_quotes_v1'
-const MAX_SAVED_QUOTES = 15
+const MAX_SAVED_QUOTES = 25
 
 const INTAKE_BG_IMAGE_URL =
   'https://images.unsplash.com/photo-1540962351504-03099e0a754b?fm=jpg&q=85&w=3000&auto=format&fit=crop'
@@ -47,19 +50,8 @@ const WORKBENCH_BG_IMAGE_URL =
 const COMPARE_BG_IMAGE_URL =
   'https://images.unsplash.com/photo-1585916788784-64aa099fec1f?fm=jpg&q=85&w=3000&auto=format&fit=crop'
 
-interface SavedQuoteRecord {
-  id: string
-  savedAt: string
-  clientName: string
-  tripDate: string
-  brokerName: string
-  brokerContact: string
-  capacity: BrokerCapacity
-  hasRelationship: boolean
-  carriesInsurance: boolean
-  insuranceLimit: string
-  slots: Array<ProposalOption | null>
-}
+const HISTORY_BG_IMAGE_URL =
+  'https://images.unsplash.com/photo-1474302770737-173ee21bab63?fm=jpg&q=85&w=3000&auto=format&fit=crop'
 
 function loadSavedQuoteHistory(): SavedQuoteRecord[] {
   if (typeof window === 'undefined') return []
@@ -82,10 +74,15 @@ function formatUsd(amount: number): string {
 
 export default function App() {
   const [viewMode, setViewMode] = useState<
-    'welcome' | 'intake' | 'workbench' | 'compare' | 'preview' | 'registry'
+    | 'welcome'
+    | 'intake'
+    | 'workbench'
+    | 'compare'
+    | 'preview'
+    | 'history'
+    | 'registry'
   >('welcome')
   const [showDisclosureText, setShowDisclosureText] = useState(false)
-  const [showHistoryDrawer, setShowHistoryDrawer] = useState(false)
   const [emailCopied, setEmailCopied] = useState(false)
   const showStaffTab = useStaffTabVisibility()
 
@@ -225,13 +222,13 @@ export default function App() {
       setIntlDeparturesArrivals(firstPopulated.intlDeparturesArrivals)
     }
 
-    setShowHistoryDrawer(false)
     setViewMode('compare')
   }
 
-  const handleDeleteQuoteFromHistory = (id: string) => {
+  const handleDeleteSelectedHistory = (idsToDelete: string[]) => {
+    const deleteSet = new Set(idsToDelete)
     setSavedQuotes((prev) => {
-      const updated = prev.filter((item) => item.id !== id)
+      const updated = prev.filter((item) => !deleteSet.has(item.id))
       try {
         localStorage.setItem(QUOTE_HISTORY_STORAGE_KEY, JSON.stringify(updated))
       } catch {
@@ -239,8 +236,18 @@ export default function App() {
       }
       return updated
     })
-    if (activeQuoteId === id) {
+    if (activeQuoteId && deleteSet.has(activeQuoteId)) {
       setActiveQuoteId(null)
+    }
+  }
+
+  const handleClearAllHistory = () => {
+    setSavedQuotes([])
+    setActiveQuoteId(null)
+    try {
+      localStorage.removeItem(QUOTE_HISTORY_STORAGE_KEY)
+    } catch {
+      // Ignore storage errors
     }
   }
 
@@ -262,7 +269,6 @@ export default function App() {
     setRawEmail('')
     setParseNotes([])
     setEmailStatus('')
-    setShowHistoryDrawer(false)
     setViewMode('intake')
   }
 
@@ -555,7 +561,9 @@ export default function App() {
         ? WORKBENCH_BG_IMAGE_URL
         : viewMode === 'compare'
           ? COMPARE_BG_IMAGE_URL
-          : null
+          : viewMode === 'history'
+            ? HISTORY_BG_IMAGE_URL
+            : null
 
   return (
     <div className="min-h-screen bg-black print:bg-white text-zinc-100 print:text-zinc-950 flex flex-col">
@@ -639,9 +647,9 @@ export default function App() {
             </button>
             <button
               type="button"
-              onClick={() => setShowHistoryDrawer((prev) => !prev)}
+              onClick={() => setViewMode('history')}
               className={`pb-1 transition-colors ${
-                showHistoryDrawer
+                viewMode === 'history'
                   ? 'text-white font-medium border-b border-white'
                   : 'text-zinc-400 hover:text-white'
               }`}
@@ -664,97 +672,6 @@ export default function App() {
           </nav>
         </div>
       </header>
-
-      {/* Saved Quote History Vault Drawer */}
-      {showHistoryDrawer && (
-        <div className="print:hidden border-b border-white/15 bg-black relative z-20">
-          <div className="max-w-7xl mx-auto px-6 sm:px-10 py-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <span className="font-mono text-xs text-zinc-500">
-                  Local browser vault · Auto-saved quotes
-                </span>
-                <h2 className="text-base font-medium text-white">
-                  Recent Client Proposals ({savedQuotes.length}/{MAX_SAVED_QUOTES})
-                </h2>
-              </div>
-
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={handleStartNewQuote}
-                  className="aero-btn px-3.5 py-1.5 bg-white text-black text-xs font-medium hover:bg-transparent hover:text-white border border-white"
-                >
-                  + New Blank Quote
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowHistoryDrawer(false)}
-                  className="text-xs text-zinc-400 hover:text-white underline underline-offset-4"
-                >
-                  Close
-                </button>
-              </div>
-            </div>
-
-            {savedQuotes.length === 0 ? (
-              <p className="text-xs text-zinc-400 border border-white/10 bg-black p-4">
-                No saved quotes yet. Save an aircraft to Option 01, 02, or 03 and it will automatically appear here so you can reload it anytime.
-              </p>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {savedQuotes.map((item) => {
-                  const activeOpts = item.slots.filter(Boolean) as ProposalOption[]
-                  const tailsSummary = activeOpts
-                    .map((o) => o.tailNumber)
-                    .filter(Boolean)
-                    .join(' · ')
-                  return (
-                    <div
-                      key={item.id}
-                      className={`bg-black border p-4 flex flex-col justify-between space-y-3 ${
-                        item.id === activeQuoteId
-                          ? 'border-white/50'
-                          : 'border-white/15'
-                      }`}
-                    >
-                      <div className="space-y-1">
-                        <div className="flex items-center justify-between text-[11px] font-mono text-zinc-500">
-                          <span>{item.savedAt}</span>
-                          <span>{activeOpts.length}/3 options</span>
-                        </div>
-                        <p className="text-sm font-medium text-white truncate">
-                          {item.clientName}
-                        </p>
-                        <p className="font-mono text-xs text-zinc-400 truncate">
-                          {item.tripDate} · {tailsSummary || 'No tails saved'}
-                        </p>
-                      </div>
-
-                      <div className="flex items-center justify-between pt-2 border-t border-white/10">
-                        <button
-                          type="button"
-                          onClick={() => handleLoadQuoteFromHistory(item)}
-                          className="aero-btn px-3 py-1.5 bg-white text-black text-xs font-medium hover:bg-transparent hover:text-white border border-white"
-                        >
-                          Load Quote →
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteQuoteFromHistory(item.id)}
-                          className="text-xs text-zinc-500 hover:text-red-400"
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
 
       {/* Workspace Body */}
       <div className="relative flex-1 flex flex-col overflow-hidden print:overflow-visible print:block bg-black print:bg-white">
@@ -853,7 +770,16 @@ export default function App() {
           </section>
         ) : (
           <main className="relative z-10 max-w-7xl w-full mx-auto px-6 sm:px-10 py-10 sm:py-12 print:p-0">
-            {viewMode === 'preview' ? (
+            {viewMode === 'history' ? (
+              <QuoteHistoryPage
+                savedQuotes={savedQuotes}
+                activeQuoteId={activeQuoteId}
+                onLoadQuote={handleLoadQuoteFromHistory}
+                onDeleteSelected={handleDeleteSelectedHistory}
+                onClearAll={handleClearAllHistory}
+                onStartNewQuote={handleStartNewQuote}
+              />
+            ) : viewMode === 'preview' ? (
               <div className="space-y-4">
                 <div className="print:hidden flex flex-wrap items-center justify-end gap-3">
                   <button
