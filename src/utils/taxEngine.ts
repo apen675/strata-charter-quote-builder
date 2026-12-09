@@ -1,132 +1,140 @@
 import type {
-  TaxBreakdownResult,
+  TaxCalculationBreakdown,
   TaxCalculationInput,
-  TripTaxRegime,
 } from '../types/charter'
 
-export const IRS_2026_RATES = {
-  domesticFetRate: 0.075,
-  domesticSegmentFeePerPax: 5.3,
-  alaskaHawaiiDepartureFeePerPax: 11.7,
-  internationalFacilityFeePerPax: 23.4,
-} as const
+const FET_RATE_2026 = 0.075
+const DOMESTIC_SEGMENT_FEE_2026 = 5.3
+const INTERNATIONAL_ARRIVAL_DEPARTURE_FEE_2026 = 23.4
 
-function roundCents(amount: number): number {
-  return Math.round((amount + Number.EPSILON) * 100) / 100
-}
-
-export function countSegmentsFromRoute(routeText: string): number {
-  const airports = routeText
-    .split(/\s*(?:->|→|–|—|-|\/|\bto\b)\s*/i)
-    .map((code) => code.trim().toUpperCase())
-    .filter((code) => /^[A-Z]{3,4}$/.test(code))
-
-  return airports.length >= 2 ? airports.length - 1 : 1
-}
-
-export function detectInternationalRoute(routeText: string): {
-  hasNonUsAirport: boolean
-  isLikelyBahamas225Zone: boolean
-} {
-  const airports = routeText
-    .split(/\s*(?:->|→|–|—|-|\/|\bto\b)\s*/i)
-    .map((code) => code.trim().toUpperCase())
-    .filter((code) => /^[A-Z]{4}$/.test(code))
-
-  const nonUsAirports = airports.filter((code) => !code.startsWith('K'))
-  const hasNonUsAirport = nonUsAirports.length > 0
-  const isLikelyBahamas225Zone =
-    hasNonUsAirport && nonUsAirports.every((code) => code.startsWith('MY'))
-
-  return { hasNonUsAirport, isLikelyBahamas225Zone }
+function roundUsd(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100
 }
 
 export function calculate2026CharterTaxes(
   input: TaxCalculationInput
-): TaxBreakdownResult {
-  const safeQuote = Math.max(0, input.operatorQuoteUsd || 0)
-  const pax = Math.max(1, Math.floor(input.passengerCount || 1))
-  const segments = Math.max(1, Math.floor(input.segmentCount || 1))
-  const markupRate = Math.max(0, input.brokerMarkupPercent || 0) / 100
+): TaxCalculationBreakdown {
+  const safeQuote = Math.max(0, Number(input.operatorQuoteUsd) || 0)
+  const safeExtras = Math.max(0, Number(input.passThroughExtrasUsd) || 0)
+  const safeMarkupPct = Math.max(0, Number(input.brokerMarkupPercent) || 0)
+  const safePax = Math.max(0, Math.floor(Number(input.passengerCount) || 0))
+  const safeSegments = Math.max(0, Math.floor(Number(input.segmentCount) || 0))
+  const safeIntlLegs = Math.max(
+    0,
+    Math.floor(Number(input.internationalArrivalsAndDepartures) || 0)
+  )
 
-  // Part 91 non-commercial owner/dry-lease flights are exempt from IRC § 4261 commercial FET & segment fees
   if (input.operatingPart === 'part_91') {
-    const netOperatorBaseUsd = roundCents(safeQuote)
-    const brokerMarkupUsd = roundCents(netOperatorBaseUsd * markupRate)
-    const taxableCharterSubtotalUsd = roundCents(
+    const netOperatorBaseUsd = roundUsd(safeQuote)
+    const passThroughExtrasUsd = roundUsd(safeExtras)
+    const brokerMarkupUsd = roundUsd(netOperatorBaseUsd * (safeMarkupPct / 100))
+    const commissionableSubtotalUsd = roundUsd(
       netOperatorBaseUsd + brokerMarkupUsd
+    )
+    const clientGrandTotalUsd = roundUsd(
+      commissionableSubtotalUsd + passThroughExtrasUsd
     )
 
     return {
       netOperatorBaseUsd,
+      passThroughExtrasUsd,
       brokerMarkupUsd,
-      taxableCharterSubtotalUsd,
+      commissionableSubtotalUsd,
+      taxableCharterSubtotalUsd: commissionableSubtotalUsd,
       fetPercentageTaxUsd: 0,
       domesticSegmentTaxUsd: 0,
       internationalFacilityTaxUsd: 0,
+      totalFederalTaxesUsd: 0,
       totalIrsTaxesUsd: 0,
-      clientGrandTotalUsd: taxableCharterSubtotalUsd,
+      clientGrandTotalUsd,
     }
   }
 
-  const effectiveSegments = input.isRuralAirportExempt ? 0 : segments
-  const regime: TripTaxRegime = input.taxRegime
+  const effectiveSegments = input.isRuralAirportExempt ? 0 : safeSegments
+  const domesticSegmentTaxUsd =
+    input.taxRegime === 'domestic_or_225_zone'
+      ? roundUsd(safePax * effectiveSegments * DOMESTIC_SEGMENT_FEE_2026)
+      : 0
+
+  const internationalFacilityTaxUsd =
+    input.taxRegime === 'international'
+      ? roundUsd(safePax * safeIntlLegs * INTERNATIONAL_ARRIVAL_DEPARTURE_FEE_2026)
+      : 0
 
   let netOperatorBaseUsd = safeQuote
-  if (input.operatorQuoteIncludesTax && safeQuote > 0) {
-    if (regime === 'domestic_or_225_zone') {
-      const embeddedSegmentTax =
-        effectiveSegments * pax * IRS_2026_RATES.domesticSegmentFeePerPax
-      netOperatorBaseUsd = Math.max(
-        0,
-        (safeQuote - embeddedSegmentTax) / (1 + IRS_2026_RATES.domesticFetRate)
-      )
+  if (input.operatorQuoteIncludesTax) {
+    if (input.taxRegime === 'domestic_or_225_zone') {
+      const stripped = Math.max(0, safeQuote - domesticSegmentTaxUsd)
+      netOperatorBaseUsd = stripped / (1 + FET_RATE_2026)
     } else {
-      const intlEvents = Math.max(1, input.internationalArrivalsAndDepartures || 1)
-      const embeddedIntlTax =
-        intlEvents * pax * IRS_2026_RATES.internationalFacilityFeePerPax
-      netOperatorBaseUsd = Math.max(0, safeQuote - embeddedIntlTax)
+      netOperatorBaseUsd = Math.max(0, safeQuote - internationalFacilityTaxUsd)
     }
   }
+  netOperatorBaseUsd = roundUsd(netOperatorBaseUsd)
 
-  const brokerMarkupUsd = roundCents(netOperatorBaseUsd * markupRate)
-  const taxableCharterSubtotalUsd = roundCents(
+  const passThroughExtrasUsd = roundUsd(safeExtras)
+
+  // Broker markup applies ONLY to the charter rate, never to pass-through extras
+  const brokerMarkupUsd = roundUsd(netOperatorBaseUsd * (safeMarkupPct / 100))
+  const commissionableSubtotalUsd = roundUsd(
     netOperatorBaseUsd + brokerMarkupUsd
   )
 
-  let fetPercentageTaxUsd = 0
-  let domesticSegmentTaxUsd = 0
-  let internationalFacilityTaxUsd = 0
+  const fetPercentageTaxUsd =
+    input.taxRegime === 'domestic_or_225_zone'
+      ? roundUsd(commissionableSubtotalUsd * FET_RATE_2026)
+      : 0
 
-  if (regime === 'domestic_or_225_zone') {
-    fetPercentageTaxUsd = roundCents(
-      taxableCharterSubtotalUsd * IRS_2026_RATES.domesticFetRate
-    )
-    domesticSegmentTaxUsd = roundCents(
-      effectiveSegments * pax * IRS_2026_RATES.domesticSegmentFeePerPax
-    )
-  } else {
-    const intlEvents = Math.max(1, input.internationalArrivalsAndDepartures || 1)
-    internationalFacilityTaxUsd = roundCents(
-      intlEvents * pax * IRS_2026_RATES.internationalFacilityFeePerPax
-    )
-  }
-
-  const totalIrsTaxesUsd = roundCents(
+  const totalFederalTaxesUsd = roundUsd(
     fetPercentageTaxUsd + domesticSegmentTaxUsd + internationalFacilityTaxUsd
   )
-  const clientGrandTotalUsd = roundCents(
-    taxableCharterSubtotalUsd + totalIrsTaxesUsd
+
+  const clientGrandTotalUsd = roundUsd(
+    commissionableSubtotalUsd + passThroughExtrasUsd + totalFederalTaxesUsd
   )
 
   return {
-    netOperatorBaseUsd: roundCents(netOperatorBaseUsd),
+    netOperatorBaseUsd,
+    passThroughExtrasUsd,
     brokerMarkupUsd,
-    taxableCharterSubtotalUsd,
+    commissionableSubtotalUsd,
+    taxableCharterSubtotalUsd: commissionableSubtotalUsd,
     fetPercentageTaxUsd,
     domesticSegmentTaxUsd,
     internationalFacilityTaxUsd,
-    totalIrsTaxesUsd,
+    totalFederalTaxesUsd,
+    totalIrsTaxesUsd: totalFederalTaxesUsd,
     clientGrandTotalUsd,
+  }
+}
+
+export function countSegmentsFromRoute(routeInput: string): number {
+  const tokens = routeInput
+    .toUpperCase()
+    .split(/[^A-Z0-9]+/)
+    .filter((token) => token.length >= 3 && token.length <= 4)
+
+  if (tokens.length <= 1) return 1
+  return Math.max(1, tokens.length - 1)
+}
+
+export function detectInternationalRoute(routeInput: string): {
+  hasNonUsAirport: boolean
+  isLikelyBahamas225Zone: boolean
+} {
+  const tokens = routeInput
+    .toUpperCase()
+    .split(/[^A-Z0-9]+/)
+    .filter((token) => token.length === 4)
+
+  const nonUs = tokens.filter((code) => !code.startsWith('K'))
+  const bahamasPrefixes = ['MYNN', 'MYGF', 'MYEM', 'MYAM', 'MYAT', 'MYSM', 'MYEG']
+  const isLikelyBahamas225Zone = nonUs.some((code) =>
+    bahamasPrefixes.includes(code)
+  )
+
+  return {
+    hasNonUsAirport: nonUs.length > 0,
+    isLikelyBahamas225Zone,
   }
 }

@@ -2,76 +2,90 @@
 
 @layer base {
   :root {
-    --ease-aerospace: cubic-bezier(0.16, 1, 0.3, 1);
+    color-scheme: dark;
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+      sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
   }
 
+  html,
   body {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-    background-color: #09090b;
+    background-color: #000000;
     color: #f4f4f5;
+    font-family: var(--font-sans);
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
-  .font-display {
-    font-family: 'Space Grotesk', 'Inter', sans-serif;
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-sans);
+    letter-spacing: -0.025em;
+  }
+
+  .font-mono {
+    font-family: var(--font-mono) !important;
+    font-variant-numeric: tabular-nums;
+  }
+
+  input[type='text']:not(.rounded-search),
+  input[type='number'],
+  input[type='password'],
+  textarea,
+  select {
+    border-radius: 0px !important;
+    font-family: var(--font-sans);
   }
 }
 
-@keyframes aerospaceReveal {
+/* Smooth Rounded Fleet Search Bar */
+.rounded-search,
+.rounded-search button,
+.rounded-search input {
+  border-radius: 9999px !important;
+}
+
+/* Restrained Architectural Buttons */
+.aero-btn {
+  position: relative;
+  overflow: hidden;
+  border-radius: 0px !important;
+  font-family: var(--font-sans);
+  letter-spacing: -0.01em;
+  text-transform: none;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.aero-btn:active {
+  transform: scale(0.99);
+}
+
+/* Subtle Architectural Grid Overlay */
+.spacex-grid-bg {
+  background-color: #000000;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 72px 72px;
+}
+
+/* Smooth View Transition */
+.view-transition {
+  animation: strataFadeIn 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes strataFadeIn {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
     transform: translateY(0);
-  }
-}
-
-.view-transition {
-  animation: aerospaceReveal 0.32s var(--ease-aerospace) both;
-}
-
-.aero-card {
-  transition:
-    border-color 0.22s var(--ease-aerospace),
-    background-color 0.22s var(--ease-aerospace);
-}
-
-.aero-card:hover {
-  border-color: #3f3f46;
-}
-
-.aero-btn {
-  transition:
-    background-color 0.16s ease,
-    border-color 0.16s ease,
-    color 0.16s ease,
-    transform 0.14s var(--ease-aerospace);
-}
-
-.aero-btn:active:not(:disabled) {
-  transform: scale(0.985);
-}
-
-@media print {
-  @page {
-    size: letter portrait;
-    margin: 0.45in;
-  }
-
-  body {
-    background-color: #ffffff !important;
-    color: #09090b !important;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
-  }
-
-  .view-transition,
-  .aero-card {
-    animation: none !important;
-    transform: none !important;
   }
 }

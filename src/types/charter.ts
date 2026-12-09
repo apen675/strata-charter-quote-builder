@@ -1,49 +1,60 @@
 export type OperatingPart = 'part_135' | 'part_91'
 
-export type CabinClass =
-  | 'Turboprop'
-  | 'Light Jet'
-  | 'Midsize Jet'
-  | 'Super-Midsize Jet'
-  | 'Heavy Jet'
-  | 'Part 135 Aircraft'
-
-export type SafetyRating =
-  | 'ARGUS Platinum'
-  | 'ARGUS Gold'
-  | 'WYVERN Wingman'
-  | 'FAA Part 135 Standard'
-  | 'Part 91 Private / Managed'
+export type TripTaxRegime = 'domestic_or_225_zone' | 'international'
 
 export type BrokerCapacity =
   | 'agent_of_charterer'
   | 'agent_of_carrier'
   | 'principal_indirect_carrier'
 
+export type CabinClass =
+  | 'Turboprop'
+  | 'Very Light Jet'
+  | 'Light Jet'
+  | 'Midsize Jet'
+  | 'Super-Midsize Jet'
+  | 'Heavy Jet'
+  | 'Ultra-Long Range'
+  | string
+
 export interface Part135AircraftRecord {
   tailNumber: string
+  serialNumber?: string
+  aircraftType: string
+  faaMakeModel?: string
   operatingPart: OperatingPart
   carrierLegalName: string
   dbaName?: string
   certificateDesignator: string
-  fsdo: string
-  aircraftType: string
-  faaMakeModel?: string
-  serialNumber?: string
-  cabinClass: CabinClass
-  maxPassengers: number
-  homeBaseIcao: string
-  safetyRating: SafetyRating
   d085Verified: boolean
-  lastVerifiedDate: string
+  safetyRating?: string
+  fsdo?: string
+  homeBaseIcao?: string
+  seatCount?: number
+  maxPassengers?: number
+  cabinClass?: CabinClass
+  lastVerifiedDate?: string
 }
 
 export interface RegistryMetadata {
-  sourceLabel: string
-  faaUpdatedDate: string
-  importedAt: string
   totalAircraftCount: number
   totalOperatorCount: number
+  lastUpdatedIso?: string
+  faaUpdatedDate?: string
+  importedAt?: string
+  sourceLabel: string
+}
+
+export interface ParsedOperatorQuote {
+  rawText?: string
+  tailNumber: string
+  aircraftType: string
+  routeDisplay: string
+  routeLegs?: string[]
+  basePriceUsd: number
+  taxesIncluded: boolean
+  passengerCount?: number | null
+  confidenceNotes: string[]
 }
 
 export interface Part295DisclosureInput {
@@ -60,31 +71,18 @@ export interface Part295DisclosureInput {
 }
 
 export interface TailVerificationResult {
-  normalizedTail: string
+  normalizedTail?: string
   isVerifiedPart135: boolean
-  isPart91Aircraft: boolean
+  isPart91Aircraft?: boolean
   aircraft: Part135AircraftRecord | null
   warnings: string[]
   disclosureText: string
 }
 
-export interface ParsedOperatorQuote {
-  rawText: string
-  tailNumber: string
-  aircraftType: string
-  routeLegs: string[]
-  routeDisplay: string
-  basePriceUsd: number
-  taxesIncluded: boolean
-  passengerCount: number | null
-  confidenceNotes: string[]
-}
-
-export type TripTaxRegime = 'domestic_or_225_zone' | 'international'
-
 export interface TaxCalculationInput {
   operatingPart: OperatingPart
   operatorQuoteUsd: number
+  passThroughExtrasUsd?: number
   operatorQuoteIncludesTax: boolean
   brokerMarkupPercent: number
   passengerCount: number
@@ -94,13 +92,16 @@ export interface TaxCalculationInput {
   internationalArrivalsAndDepartures: number
 }
 
-export interface TaxBreakdownResult {
+export interface TaxCalculationBreakdown {
   netOperatorBaseUsd: number
+  passThroughExtrasUsd: number
   brokerMarkupUsd: number
+  commissionableSubtotalUsd: number
   taxableCharterSubtotalUsd: number
   fetPercentageTaxUsd: number
   domesticSegmentTaxUsd: number
   internationalFacilityTaxUsd: number
+  totalFederalTaxesUsd: number
   totalIrsTaxesUsd: number
   clientGrandTotalUsd: number
 }
@@ -113,6 +114,7 @@ export interface ProposalOption {
   aircraftType: string
   routeInput: string
   operatorQuoteUsd: number
+  passThroughExtrasUsd?: number
   taxesIncluded: boolean
   brokerMarkupPercent: number
   passengerCount: number
@@ -120,5 +122,5 @@ export interface ProposalOption {
   taxRegime: TripTaxRegime
   isRuralExempt: boolean
   intlDeparturesArrivals: number
-  taxBreakdown: TaxBreakdownResult
+  taxBreakdown: TaxCalculationBreakdown
 }
