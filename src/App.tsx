@@ -76,6 +76,7 @@ export default function App() {
   const [viewMode, setViewMode] = useState<
     | 'welcome'
     | 'intake'
+    | 'map'
     | 'workbench'
     | 'compare'
     | 'preview'
@@ -285,7 +286,7 @@ export default function App() {
     }
   }
 
-  const applyParsedEmail = (emailText: string, advanceToBuilder = false) => {
+  const applyParsedEmail = (emailText: string, advanceToMap = false) => {
     if (!emailText.trim()) {
       setEmailStatus('Paste an operator quote email first to extract its details.')
       return
@@ -311,8 +312,8 @@ export default function App() {
     setEmailStatus(
       `Examined quote${parsed.tailNumber ? `: ${parsed.tailNumber}` : ''}${parsed.aircraftType ? ` · ${parsed.aircraftType}` : ''}${parsed.routeDisplay ? ` · ${parsed.routeDisplay}` : ''}${parsed.basePriceUsd > 0 ? ` (${formatUsd(parsed.basePriceUsd)})` : ''}`
     )
-    if (advanceToBuilder) {
-      setViewMode('workbench')
+    if (advanceToMap) {
+      setViewMode('map')
     }
   }
 
@@ -568,7 +569,7 @@ export default function App() {
   return (
     <div className="min-h-screen bg-black print:bg-white text-zinc-100 print:text-zinc-950 font-sans flex flex-col">
       {/* Top Navigation Bar */}
-      <header className="print:hidden bg-black/95 border-b border-white/10 sticky top-0 z-20 backdrop-blur-md">
+      <header className="print:hidden bg-black/95 border-b border-white/10 sticky top-0 z-30 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-6 sm:px-10 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div className="flex flex-wrap items-center gap-6">
             <button
@@ -611,6 +612,17 @@ export default function App() {
               }`}
             >
               Email Intake
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('map')}
+              className={`pb-1 transition-colors ${
+                viewMode === 'map'
+                  ? 'text-white font-medium border-b border-white'
+                  : 'text-zinc-400 hover:text-white'
+              }`}
+            >
+              Route Map
             </button>
             <button
               type="button"
@@ -751,10 +763,10 @@ export default function App() {
                   )}
                   <button
                     type="button"
-                    onClick={() => setViewMode('workbench')}
+                    onClick={() => setViewMode('map')}
                     className="text-xs text-zinc-400 hover:text-white underline underline-offset-4"
                   >
-                    Skip & enter manually
+                    Skip to route map
                   </button>
                 </div>
 
@@ -763,7 +775,85 @@ export default function App() {
                   onClick={() => applyParsedEmail(rawEmail, true)}
                   className="aero-btn px-6 py-3 bg-white hover:bg-transparent hover:text-white text-black border border-white text-xs font-medium"
                 >
-                  Examine Email & Continue →
+                  Examine Email & View Map →
+                </button>
+              </div>
+            </div>
+          </section>
+        ) : viewMode === 'map' ? (
+          /* DEDICATED FULL-SCREEN ROUTE MAP VIEW */
+          <section className="relative z-10 flex-1 w-full min-h-[calc(100vh-73px)] flex flex-col justify-between bg-black">
+            <div className="w-full flex-1 flex flex-col [&>*]:flex-1 [&>*]:w-full [&>*]:border-0 [&>*]:rounded-none [&>*]:shadow-none">
+              <RouteMapCard
+                routeInput={routeInput}
+                aircraftType={aircraftType}
+                tailNumber={tailInput}
+              />
+            </div>
+
+            {/* Bottom Navigation & Quick Route Controls */}
+            <div className="relative z-20 w-full bg-black/95 backdrop-blur-md border-t border-white/15 px-6 sm:px-10 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+              <div className="flex flex-wrap items-center gap-3">
+                <div>
+                  <label className="sr-only" htmlFor="map-route-input">
+                    Route
+                  </label>
+                  <input
+                    id="map-route-input"
+                    type="text"
+                    value={routeInput}
+                    onChange={(e) => {
+                      setRouteInput(e.target.value)
+                      syncRouteTaxDefaults(e.target.value)
+                    }}
+                    placeholder="Route (e.g. KTEB -> KPBI)"
+                    className="w-56 bg-black border border-white/25 px-3.5 py-2 font-sans text-xs font-medium uppercase text-white placeholder-zinc-600 focus:border-white focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="sr-only" htmlFor="map-tail-input">
+                    Tail Number
+                  </label>
+                  <input
+                    id="map-tail-input"
+                    type="text"
+                    value={tailInput}
+                    onChange={(e) => setTailInput(e.target.value)}
+                    placeholder="Tail (e.g. N770PA)"
+                    className="w-36 bg-black border border-white/20 px-3.5 py-2 font-sans text-xs uppercase text-white placeholder-zinc-600 focus:border-white focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="sr-only" htmlFor="map-aircraft-input">
+                    Aircraft Model
+                  </label>
+                  <input
+                    id="map-aircraft-input"
+                    type="text"
+                    value={aircraftType}
+                    onChange={(e) => setAircraftType(e.target.value)}
+                    placeholder="Aircraft model"
+                    className="w-48 bg-black border border-white/20 px-3.5 py-2 font-sans text-xs text-white placeholder-zinc-600 focus:border-white focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('intake')}
+                  className="aero-btn px-4 py-2.5 bg-black hover:bg-white hover:text-black text-zinc-200 border border-white/25 text-xs font-medium"
+                >
+                  ← Email Intake
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('workbench')}
+                  className="aero-btn px-6 py-2.5 bg-white hover:bg-transparent hover:text-white text-black border border-white text-xs font-medium"
+                >
+                  Continue to Quote Builder →
                 </button>
               </div>
             </div>
@@ -903,26 +993,29 @@ export default function App() {
                 )}
               </StaffRegistryGate>
             ) : (
-              /* QUOTE BUILDER */
+              /* QUOTE BUILDER (Map removed — clean inputs & numbers only) */
               <div className="view-transition space-y-6">
                 {parseNotes.length > 0 && (
                   <div className="flex flex-wrap items-center justify-between gap-3 bg-black border border-white/15 px-5 py-3 text-xs text-zinc-300">
                     <span>Examined email: {parseNotes.join(' · ')}</span>
-                    <button
-                      type="button"
-                      onClick={() => setViewMode('intake')}
-                      className="text-zinc-400 hover:text-white underline underline-offset-4"
-                    >
-                      Edit pasted email
-                    </button>
+                    <div className="flex items-center gap-4">
+                      <button
+                        type="button"
+                        onClick={() => setViewMode('map')}
+                        className="text-zinc-300 hover:text-white underline underline-offset-4"
+                      >
+                        Open full-screen map
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setViewMode('intake')}
+                        className="text-zinc-400 hover:text-white underline underline-offset-4"
+                      >
+                        Edit pasted email
+                      </button>
+                    </div>
                   </div>
                 )}
-
-                <RouteMapCard
-                  routeInput={routeInput}
-                  aircraftType={aircraftType}
-                  tailNumber={tailInput}
-                />
 
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                   {/* Left Column: Inputs */}
