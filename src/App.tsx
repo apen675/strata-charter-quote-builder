@@ -725,7 +725,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={handleClearEmail}
-                      className="text-xs text-red-400 hover:text-red-300 underline underline-offset-4"
+                      className="text-xs text-zinc-200 hover:text-white underline underline-offset-4 transition-colors"
                     >
                       Delete / Clear Email
                     </button>
@@ -756,7 +756,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={handleClearEmail}
-                      className="aero-btn px-4 py-2.5 bg-black hover:bg-red-500/15 text-zinc-300 hover:text-red-300 border border-white/15 hover:border-red-500/40 text-xs font-medium"
+                      className="aero-btn px-4 py-2.5 bg-white hover:bg-transparent hover:text-white text-black border border-white text-xs font-medium"
                     >
                       Delete Email
                     </button>
@@ -993,7 +993,7 @@ export default function App() {
                 )}
               </StaffRegistryGate>
             ) : (
-              /* QUOTE BUILDER (Map removed — clean inputs & numbers only) */
+              /* QUOTE BUILDER */
               <div className="view-transition space-y-6">
                 {parseNotes.length > 0 && (
                   <div className="flex flex-wrap items-center justify-between gap-3 bg-black border border-white/15 px-5 py-3 text-xs text-zinc-300">
