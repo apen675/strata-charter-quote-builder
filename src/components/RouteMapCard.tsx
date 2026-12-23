@@ -73,6 +73,7 @@ export default function RouteMapCard({
   routeInput,
   aircraftType,
 }: RouteMapCardProps) {
+  const wrapperRef = useRef<HTMLDivElement | null>(null)
   const mapContainerRef = useRef<HTMLDivElement | null>(null)
   const mapInstanceRef = useRef<L.Map | null>(null)
   const routeLayerRef = useRef<L.LayerGroup | null>(null)
@@ -119,18 +120,20 @@ export default function RouteMapCard({
     routeLayerRef.current = L.layerGroup().addTo(map)
     mapInstanceRef.current = map
 
+    const observer = new ResizeObserver(() => {
+      map.invalidateSize()
+    })
+    if (wrapperRef.current) {
+      observer.observe(wrapperRef.current)
+    }
+
     const resizeTimer = setTimeout(() => {
       map.invalidateSize()
-    }, 50)
-
-    const handleResize = () => {
-      map.invalidateSize()
-    }
-    window.addEventListener('resize', handleResize)
+    }, 100)
 
     return () => {
       clearTimeout(resizeTimer)
-      window.removeEventListener('resize', handleResize)
+      observer.disconnect()
       map.remove()
       mapInstanceRef.current = null
       routeLayerRef.current = null
@@ -212,17 +215,21 @@ export default function RouteMapCard({
 
       L.marker(midPt, { icon: planeIcon }).addTo(layerGroup)
 
+      map.invalidateSize()
       const bounds = L.latLngBounds(allArcPoints)
       map.fitBounds(bounds, {
         padding: [90, 90],
         maxZoom: 8,
       })
     }
-  }, [briefing, directoryVersion])
+  }, [routeInput, aircraftType, directoryVersion])
 
   return (
-    <div className="relative h-full w-full min-h-[420px] bg-[#09090B] overflow-hidden">
-      <div ref={mapContainerRef} className="h-full w-full" />
+    <div
+      ref={wrapperRef}
+      className="relative w-full flex-1 min-h-[calc(100vh-148px)] bg-[#09090B] overflow-hidden"
+    >
+      <div ref={mapContainerRef} className="absolute inset-0" />
     </div>
   )
 }
